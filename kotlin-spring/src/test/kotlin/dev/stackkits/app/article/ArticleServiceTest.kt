@@ -1,5 +1,7 @@
 package dev.stackkits.app.article
 
+import dev.stackkits.app.article.domain.ArticleState
+import dev.stackkits.app.article.domain.ArticleStatus
 import io.mockk.every
 import io.mockk.mockk
 import org.junit.jupiter.api.Nested
@@ -31,7 +33,7 @@ class ArticleServiceTest {
 
         @Test
         fun `이미 발행된 기사는 다시 발행할 수 없다`() {
-            val article = saved(Article(title = "t", body = "b")).apply { publish(now) }
+            val article = saved(Article(title = "t", body = "b")).apply { moveTo(ArticleState(ArticleStatus.PUBLISHED, now)) }
             every { repository.findById(1L) } returns Optional.of(article)
 
             assertThrows<IllegalTransitionException> { service.publish(1L) }

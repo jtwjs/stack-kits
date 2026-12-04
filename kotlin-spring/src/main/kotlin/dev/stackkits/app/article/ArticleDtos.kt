@@ -1,5 +1,6 @@
 package dev.stackkits.app.article
 
+import dev.stackkits.app.article.domain.ArticleStatus
 import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Size
