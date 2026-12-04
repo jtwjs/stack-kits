@@ -21,7 +21,7 @@
 Claude Code에서는 `/claude-harness:project-new`를 쓴다. 손으로 받을 때는 태그를 고정한다.
 
 ```bash
-npx degit jtwjs/stack-kits/kotlin-spring#v0.2.1 my-api   # 또는 nextjs · fullstack · react-vite
+npx degit jtwjs/stack-kits/kotlin-spring#v0.4.0 my-api   # 또는 nextjs · fullstack · react-vite
 cd my-api && git init
 ```
 
