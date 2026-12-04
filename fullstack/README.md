@@ -5,7 +5,7 @@
 ```
 compose.yaml              로컬 MySQL. apps/api 의 bootRun 이 자동 기동
 apps/api/                 kotlin-spring kit 과 같은 뼈대 + 목록 API(GET /api/articles)
-apps/web/                 FSD: src/{app,pages,widgets,features,entities,shared}. 라우트 파일은 src/routes/(FSD 레이어 밖), src/routeTree.gen.ts 는 플러그인이 다시 쓰는 생성물(커밋한다)
+apps/web/                 FSD: src/{app,pages,widgets,features,entities,shared}. 라우트 파일은 src/routes/(FSD 레이어 밖), src/routeTree.gen.ts 는 플러그인 · pnpm typecheck(tsr generate)가 다시 쓰는 생성물(커밋한다, CI 가 낡았는지 본다)
 .github/workflows/ci.yml  degit 후 레포 루트가 되는 전제의 CI (api · web · web-stories · contract · ci-gate)
 ```
 
@@ -72,10 +72,10 @@ JDK 21이 필요하다. 기본 java가 다르면 `JAVA_HOME`을 21로 지정한�
 - `shared/msw/server.ts` · `browser.ts`: 기본 핸들러를 두지 않는다. shared는 entities를 import 하지 못하니 테스트가 `server.use(...)`로 붙이고, 개발 서버는 `app/msw/dev-handlers.msw.ts`가 모은다
 - `app/main.tsx`: `import.meta.env.DEV`일 때만 MSW 워커를 동적 import로 켜고, `worker.start()`를 기다린 뒤 그린다. 빌드 때 `DEV`가 상수로 바뀌어 운영 번들에는 MSW가 들어가지 않는다. apps/api로 보내려면 그 경로를 `dev-handlers.msw.ts`에서 뺀다
 - `shared/config/env.ts`: 환경 변수는 여기서만 읽고 zod로 한 번 검사한다(밖의 `import.meta.env`는 lint가 막는다). 예시 도메인에는 쓰는 변수가 없어 스키마가 비어 있다. 변수를 더하면 `.env.example`에도 적는다. `VITE_` 값은 브라우저로 나가니 비밀값을 넣지 않는다
-- `routes/index.tsx`: 라우트 파일은 `pages`의 페이지를 붙이고 `loader`에서 `context.queryClient.query({ ...queryOptions, staleTime: "static" })`로 캐시를 채운다. QueryClient는 `__root.tsx`의 `createRootRouteWithContext`로 받는다
+- `routes/index.tsx`: 라우트 파일은 `pages`의 페이지를 붙이고 `loader`에서 `context.queryClient.query({ ...queryOptions, staleTime: "static" })`로 캐시를 채운다. 실패는 loader에서 삼킨다(`.catch`). loader가 던지면 페이지의 `AsyncBoundary`를 건너뛰고 라우터 기본 에러 화면이 뜬다. 삼키면 같은 에러가 섹션의 `useSuspenseQuery`에서 다시 나서 경계가 이유와 「다시 시도」를 보여 준다 QueryClient는 `__root.tsx`의 `createRootRouteWithContext`로 받는다
 - `shared/ui/async-boundary`: `QueryErrorResetBoundary` + `@suspensive/react` `ErrorBoundary` · `Suspense`. 섹션은 `useSuspenseQuery`로 읽는다. 표시 부품에서 TanStack Query import는 lint가 막지만 `QueryErrorResetBoundary`만 허용한다(데이터를 가져오지 않는다)
-- `shared/test/render.tsx`: 부를 때마다 새 QueryClient(재시도 끔, `shared/api`의 `createQueryClient`)와 메모리 라우터로 감싼다. 슬라이스 Provider는 `wrapper` 옵션으로 넘긴다
-- `__mocks__/zustand.ts`: 테스트마다 zustand 스토어를 처음 상태로 되돌린다(`vitest.setup.ts`의 `vi.mock("zustand")`, zustand 공식 Testing 안내 꼴)
+- `shared/test/render.tsx`: 부를 때마다 새 QueryClient(재시도 끔, `shared/api`의 `createQueryClient`)와 메모리 라우터 context(`RouterContextProvider`, 라우트 매칭 없이 바로 그린다)로 감싼다. RTL `wrapper`라서 `rerender`해도 남는다. 슬라이스 Provider는 `wrapper` 옵션으로 넘긴다
+- `__mocks__/zustand.ts`: 테스트마다 `zustand`의 `create` · `createStore`로 만든 스토어를 처음 상태로 되돌린다(`zustand/vanilla` 하위 경로는 대상 밖. `vitest.setup.ts`의 `vi.mock("zustand")`, zustand 공식 Testing 안내 꼴)
 - `entities/*/model/types.ts`: 응답 타입은 계약에서 생성된 것만 쓴다(`pnpm gen:api`)
 
 ### 테스트 자리 (apps/web)

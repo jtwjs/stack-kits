@@ -27,6 +27,8 @@ jobs:
         run: pnpm gen:api && git diff --exit-code src/shared/api/generated.ts
       - name: verify # format:check → lint → typecheck → test → build
         run: pnpm verify
+      - name: route tree # typecheck 가 src/routes/ 로 다시 만든 생성 트리가 커밋본과 같다. 다르면 pnpm exec tsr generate 후 커밋
+        run: git diff --exit-code src/routeTree.gen.ts
 
   # 스토리를 chromium 에서 렌더하고 play 를 돌린다. PR 은 base 와 달라진 파일이 닿는 스토리만, main 은 전부
   stories:
