@@ -80,7 +80,7 @@ describe("eslint.config.js", () => {
     expect(
       await errorsOf(
         "export interface RowProps { onClick: () => void; label: string; }\nexport const Row = ({ onClick, label }: RowProps) => <button onClick={onClick}>{label}</button>;\n",
-        "src/shared/ui/row.tsx",
+        "src/shared/ui/row/row.tsx",
       ),
     ).toEqual(["no-restricted-syntax", "no-restricted-syntax"]);
   });
@@ -90,9 +90,207 @@ describe("eslint.config.js", () => {
       (
         await errorsOf(
           'import { memo } from "react";\nexport const useRow = ({ onLoad, id }: { onLoad: () => void; id: string }) => [onLoad, id];\nexport const Cell = memo(({ onClick, label }: { onClick: () => void; label: string }) => <i onClick={onClick}>{label}</i>);\n',
-          "src/shared/ui/cell.tsx",
+          "src/shared/model/cell.tsx",
         )
       ).filter((rule) => rule === "no-restricted-syntax"),
     ).toHaveLength(2);
+  });
+
+  describe("하네스 프론트 팩 넘김 목록(KIT-HANDOFF) — 일부러 위반한 코드", () => {
+    it("1-1 배럴의 export * 를 막는다", async () => {
+      expect(
+        await errorsOf(
+          'export * from "./model/status";\n',
+          "src/entities/article/index.ts",
+        ),
+      ).toContain("no-restricted-syntax");
+    });
+
+    it("1-2 상대 경로로 슬라이스 밖에 닿으면 막는다", async () => {
+      expect(
+        await errorsOf(
+          'import { ArticleList } from "../../article";\nexport const a = ArticleList;\n',
+          "src/entities/user/model/x.ts",
+        ),
+      ).toContain("local/relative-import");
+    });
+
+    it("1-3 상대 경로로 이웃 모듈의 안쪽 파일에 들어가면 막고, 모듈 폴더까지는 통과한다", async () => {
+      expect(
+        await errorsOf(
+          'export { ArticleList } from "./ui/article-list/article-list";\n',
+          "src/entities/article/index.ts",
+        ),
+      ).toContain("local/relative-import");
+      expect(
+        await errorsOf(
+          'export { ArticleList } from "./ui/article-list";\n',
+          "src/entities/article/index.ts",
+        ),
+      ).not.toContain("local/relative-import");
+    });
+
+    it("1-4 계약 생성 파일을 shared/api 밖에서 직접 import 하면 막는다", async () => {
+      expect(
+        await errorsOf(
+          'import type { paths } from "@/shared/api/generated";\nexport type P = paths;\n',
+          "src/entities/article/model/x.ts",
+        ),
+      ).toContain("no-restricted-imports");
+      expect(
+        await errorsOf(
+          'import type { paths } from "../api/generated";\nexport type P = paths;\n',
+          "src/shared/lib/x.ts",
+        ),
+      ).toContain("no-restricted-imports");
+    });
+
+    it("1-5 폴더 · 파일 이름이 kebab-case 가 아니면 막는다", async () => {
+      expect(
+        await errorsOf("export const a = 1;\n", "src/shared/lib/formatDate.ts"),
+      ).toContain("check-file/filename-naming-convention");
+      expect(
+        await errorsOf(
+          "export const a = 1;\n",
+          "src/entities/userProfile/model/x.ts",
+        ),
+      ).toContain("check-file/folder-naming-convention");
+      expect(
+        await errorsOf(
+          "export const a = 1;\n",
+          "src/entities/user/@x/order.ts",
+        ),
+      ).not.toContain("check-file/folder-naming-convention");
+    });
+
+    it("1-6 테스트 · 스토리 옆에 대상 파일이 없으면 막는다", async () => {
+      expect(
+        await errorsOf(
+          'import { it } from "vitest";\nit("돈다", () => {});\n',
+          "src/shared/lib/missing.test.ts",
+        ),
+      ).toContain("local/colocated-test");
+      expect(
+        await errorsOf(
+          'import { it } from "vitest";\nit("돈다", () => {});\n',
+          "src/shared/lib/format.test.ts",
+        ),
+      ).not.toContain("local/colocated-test");
+    });
+
+    it("1-7 표시 부품(entities ui · shared ui)에서 서버 상태 도구를 import 하면 막는다", async () => {
+      const code =
+        'import { useQuery } from "@tanstack/react-query";\nexport const q = useQuery;\n';
+      expect(
+        await errorsOf(
+          code,
+          "src/entities/article/ui/article-list/article-list.constant.ts",
+        ),
+      ).toContain("no-restricted-imports");
+      expect(
+        await errorsOf(code, "src/shared/ui/button/button.constant.ts"),
+      ).toContain("no-restricted-imports");
+      expect(
+        await errorsOf(code, "src/entities/article/model/x.ts"),
+      ).not.toContain("no-restricted-imports");
+    });
+
+    it("1-8 ui 파일이 컴포넌트 폴더 밖(ui 바로 아래)에 있으면 막는다", async () => {
+      expect(
+        await errorsOf(
+          "export const a = 1;\n",
+          "src/entities/article/ui/article-card.tsx",
+        ),
+      ).toContain("local/component-folder");
+    });
+
+    it("1-9 컴포넌트 파일 이름이 폴더 이름과 다르면 막는다", async () => {
+      expect(
+        await errorsOf(
+          "export const a = 1;\n",
+          "src/entities/article/ui/article-list/list.tsx",
+        ),
+      ).toContain("local/component-folder");
+    });
+
+    it("1-10 E2E 스펙 이름의 Given/When/Then 접두를 막는다(test.describe 포함)", async () => {
+      expect(
+        await errorsOf(
+          'import { test } from "../fixtures";\ntest.describe("Given: 목록", () => {\n  test("Then: 보인다", async () => {});\n});\n',
+          "e2e/specs/x.spec.ts",
+        ),
+      ).toEqual(["no-restricted-syntax", "no-restricted-syntax"]);
+    });
+
+    it("1-11 E2E 스펙이 @playwright/test 를 직접 import 하면 막는다", async () => {
+      expect(
+        await errorsOf(
+          'import { test } from "@playwright/test";\ntest("보인다", async () => {});\n',
+          "e2e/specs/x.spec.ts",
+        ),
+      ).toContain("no-restricted-imports");
+      expect(
+        await errorsOf(
+          'import { test as base } from "@playwright/test";\nexport const test = base;\n',
+          "e2e/fixtures/x.ts",
+        ),
+      ).not.toContain("no-restricted-imports");
+    });
+
+    it("1-12 page.route 에 URL glob 문자열을 넘기면 막고, 경로 판정 함수는 통과한다", async () => {
+      expect(
+        await errorsOf(
+          'import { test } from "../fixtures";\ntest("a", async ({ page }) => { await page.route("**/api/**", (r) => r.abort()); });\n',
+          "e2e/specs/x.spec.ts",
+        ),
+      ).toContain("no-restricted-syntax");
+      expect(
+        await errorsOf(
+          'import { test } from "../fixtures";\ntest("a", async ({ page }) => { await page.route((url) => url.pathname.startsWith("/api/"), (r) => r.abort()); });\n',
+          "e2e/specs/x.spec.ts",
+        ),
+      ).toEqual([]);
+    });
+
+    it("1-13 생명주기 훅 이름의 선언을 막는다", async () => {
+      expect(
+        await errorsOf(
+          'import { useEffect } from "react";\nexport const useMount = (f: () => void) => useEffect(f, []);\n',
+          "src/shared/model/use-mount.ts",
+        ),
+      ).toContain("no-restricted-syntax");
+    });
+
+    it("1-14 ui · api · lib · config 파일의 use* 선언을 막고, model 은 통과한다", async () => {
+      const code =
+        'import { useState } from "react";\nexport const useOpen = () => useState(false);\n';
+      expect(await errorsOf(code, "src/shared/lib/open.ts")).toContain(
+        "no-restricted-syntax",
+      );
+      expect(
+        await errorsOf(code, "src/entities/article/api/open.ts"),
+      ).toContain("no-restricted-syntax");
+      expect(
+        await errorsOf(code, "src/entities/article/model/use-open.ts"),
+      ).toEqual([]);
+    });
+
+    it("2-2 경계 규칙: 해석되는 같은 레이어 슬라이스 import 는 막힌다", async () => {
+      expect(
+        await errorsOf(
+          'import { ArticleList } from "@/entities/article";\nexport const a = ArticleList;\n',
+          "src/entities/user/model/x.ts",
+        ),
+      ).toContain("boundaries/dependencies");
+    });
+
+    it("2-2 경계 규칙: 해석이 실패한 import 는 boundaries 가 아니라 no-unresolved 가 막는다", async () => {
+      const rules = await errorsOf(
+        'import { Ghost } from "@/entities/ghost";\nexport const a = Ghost;\n',
+        "src/entities/user/model/x.ts",
+      );
+      expect(rules).not.toContain("boundaries/dependencies");
+      expect(rules).toContain("import-x/no-unresolved");
+    });
   });
 });

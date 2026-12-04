@@ -1,5 +1,6 @@
 import js from "@eslint/js";
 import boundaries from "eslint-plugin-boundaries";
+import checkFile from "eslint-plugin-check-file";
 import { createTypeScriptImportResolver } from "eslint-import-resolver-typescript";
 import { importX } from "eslint-plugin-import-x";
 import reactHooks from "eslint-plugin-react-hooks";
@@ -51,6 +52,17 @@ const publicApiRule = (layer) => ({
   message:
     "슬라이스 안쪽 파일 대신 슬라이스의 index.ts(public API)에서 import 한다(shared 는 @/shared/<segment>/<module> 까지) — 안쪽 경로에 기대면 슬라이스 안을 고칠 때마다 바깥이 깨진다. entities 교차 import 는 @/entities/<provider>/@x/<consumer> 로",
 });
+const generatedRule = {
+  group: ["@/shared/api/generated", "**/api/generated", "**/api/generated.*"],
+  message:
+    "계약 생성 파일을 직접 import 하지 말고 @/shared/api 가 다시 내보낸 이름을 쓴다 — 생성물이 바뀌어도 고칠 곳이 shared/api 한 곳이다",
+};
+// 표시 부품(shared/ui · entities/*/ui)은 데이터를 props 로 받는다
+const serverStateRule = {
+  group: ["@tanstack/react-query", "@tanstack/react-query/**", "swr", "swr/**"],
+  message:
+    "표시 부품(shared/ui · entities/*/ui)에서 서버 상태 도구를 쓰지 말고 데이터를 props 로 받는다 — 표시 부품이 데이터를 가져오면 스토리 · 다른 화면에서 못 쓴다. 쿼리는 화면 · 섹션이나 model/ 훅이 쥔다",
+};
 const modelToUiRule = {
   regex: "^(\\.\\./)+ui(/|$)",
   message:
@@ -61,7 +73,11 @@ const modelToUiRule = {
 const restrictions = LAYERS.flatMap((layer) => {
   const files = [`src/${layer}/**/*.{ts,tsx}`];
   const upper = LAYERS.indexOf(layer) > 0 ? [layerRule(layer)] : [];
-  const body = [...upper, fixtureRule, publicApiRule(layer)];
+  const body = [...upper, fixtureRule, publicApiRule(layer), generatedRule];
+  const uiFiles = {
+    entities: "src/entities/*/ui/**/*.{ts,tsx}",
+    shared: "src/shared/ui/**/*.{ts,tsx}",
+  }[layer];
   return [
     {
       files,
@@ -78,14 +94,29 @@ const restrictions = LAYERS.flatMap((layer) => {
         ],
       },
     },
-    ...(upper.length
+    ...(uiFiles
       ? [
           {
-            files: TEST_FILES.map((t) => `src/${layer}/${t}`),
-            rules: { "no-restricted-imports": ["error", { patterns: upper }] },
+            files: [uiFiles],
+            ignores: TEST_FILES,
+            rules: {
+              "no-restricted-imports": [
+                "error",
+                { patterns: [...body, serverStateRule] },
+              ],
+            },
           },
         ]
       : []),
+    {
+      files: TEST_FILES.map((t) => `src/${layer}/${t}`),
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          { patterns: [...upper, generatedRule] },
+        ],
+      },
+    },
   ];
 });
 
@@ -129,7 +160,30 @@ const syntax = {
   noExportDefault: {
     selector: "ExportDefaultDeclaration",
     message:
-      "export default 대신 이름 있는 export 를 쓴다 — 이름이 하나로 고정돼 검색 · 리팩터링이 쉽고 배럴의 export * 에 실린다",
+      "export default 대신 이름 있는 export 를 쓴다 — 이름이 하나로 고정돼 검색 · 리팩터링이 쉽고, 배럴이 그 이름을 그대로 하나씩 다시 내보낸다",
+  },
+  noExportAll: {
+    selector: "ExportAllDeclaration",
+    message:
+      "export * 대신 공개할 이름을 하나씩 다시 내보낸다 — export * 면 안쪽 파일에 export 를 더하는 순간 저절로 공개된다",
+  },
+  noLifecycleHook: {
+    selector:
+      ":matches(VariableDeclarator, FunctionDeclaration) > Identifier.id[name=/^(useMount|useUnmount|useUpdateEffect|useEffectOnce)$/]",
+    message:
+      "useMount · useUnmount · useUpdateEffect · useEffectOnce 같은 생명주기 훅을 만들지 않는다 — effect 의존성을 숨긴다. 무엇과 맞추는지 이름 붙인 훅(useChatRoom)이나 useEffect 를 그대로 쓴다",
+  },
+  noHookOutsideModel: {
+    selector:
+      ":matches(VariableDeclarator, FunctionDeclaration) > Identifier.id[name=/^use[A-Z]/]",
+    message:
+      "훅(use*)을 ui · api · lib · config 에 두지 말고 그 슬라이스의 model/ 에 둔다(범용 훅은 shared/model) — 훅 자리가 하나라야 찾기 쉽고 테스트 대상을 자리로 정한다",
+  },
+  noPageRouteGlob: {
+    selector:
+      "CallExpression[callee.type='MemberExpression'][callee.property.name='route'] > :matches(Literal:not([regex]), TemplateLiteral).arguments:first-child",
+    message:
+      'page.route 에 URL glob 문자열을 넘기지 말고 (url) => url.pathname.startsWith("/api/") 처럼 경로로 거른다 — glob 은 개발 서버가 내려주는 소스 모듈 경로(/src/shared/api/…)까지 잡아 오류 없이 빈 화면만 뜬다',
   },
   noMultilineJsxArrow: {
     selector:
@@ -139,7 +193,7 @@ const syntax = {
   },
   noGivenWhenThenPrefix: {
     selector:
-      "CallExpression[callee.name=/^(describe|it|test)$/] > Literal.arguments:first-child[value=/^(Given|When|Then):/]",
+      "CallExpression:matches([callee.name=/^(describe|it|test)$/], [callee.object.name=/^(describe|it|test)$/]) > Literal.arguments:first-child[value=/^(Given|When|Then):/]",
     message:
       "테스트 이름에 Given: · When: · Then: 접두를 붙이지 말고 문장으로 쓴다 — describe · it 계층이 이미 전제 · 결과를 나눈다",
   },
@@ -151,6 +205,8 @@ const COMMON_SYNTAX = [
   syntax.noFunctionDeclaration,
   syntax.noFunctionExpression,
   syntax.noTypeAssertion,
+  syntax.noExportAll,
+  syntax.noLifecycleHook,
 ];
 const restrictedSyntax = (...extra) => ["error", ...COMMON_SYNTAX, ...extra];
 
@@ -232,10 +288,15 @@ export default defineConfig([
         },
       ],
       "import-x/no-cycle": "error",
+      // boundaries 는 경로 해석에 실패한 import 를 조용히 통과시킨다(default: allow). 해석 실패를 여기서 에러로 드러낸다
+      "import-x/no-unresolved": "error",
       "@typescript-eslint/no-explicit-any": "error",
       "local/no-comments": "error",
       "local/hooks-order": "error",
       "local/no-mutation-in-set-state": "error",
+      "local/relative-import": "error",
+      "local/component-folder": "error",
+      "local/colocated-test": "error",
     },
   },
   {
@@ -253,6 +314,28 @@ export default defineConfig([
         syntax.noMultilineJsxArrow,
       ),
       "local/one-exported-component": "error",
+    },
+  },
+  {
+    // 훅 자리는 슬라이스 model/ 하나(harness rules hooks.md 「자리」)
+    files: ["src/**/{ui,api,lib,config}/**/*.ts"],
+    ignores: TEST_FILES,
+    rules: {
+      "no-restricted-syntax": restrictedSyntax(
+        syntax.noExportDefault,
+        syntax.noHookOutsideModel,
+      ),
+    },
+  },
+  {
+    files: ["src/**/{ui,api,lib,config}/**/*.tsx"],
+    ignores: TEST_FILES,
+    rules: {
+      "no-restricted-syntax": restrictedSyntax(
+        syntax.noExportDefault,
+        syntax.noMultilineJsxArrow,
+        syntax.noHookOutsideModel,
+      ),
     },
   },
   {
@@ -274,6 +357,59 @@ export default defineConfig([
     // 스토리는 Storybook CSF 가 default export(meta)를 요구해서 export default 만 허용한다
     files: ["src/**/*.stories.*"],
     rules: { "no-restricted-syntax": restrictedSyntax() },
+  },
+  {
+    // 폴더 · 파일 이름은 kebab-case — 대소문자만 다른 이름이 생기면 대소문자를 안 가리는 파일 시스템에서 git 이 꼬인다
+    files: ["src/**/*.{ts,tsx}", "e2e/**/*.ts"],
+    plugins: { "check-file": checkFile },
+    rules: {
+      "check-file/filename-naming-convention": [
+        "error",
+        { "**/*.{ts,tsx}": "KEBAB_CASE" },
+        {
+          ignoreMiddleExtensions: true,
+          errorMessage:
+            "파일 이름 {{ target }} 을 kebab-case 로 쓴다 — 대소문자만 다른 이름이 생기면 대소문자를 안 가리는 파일 시스템에서 git 이 꼬인다",
+        },
+      ],
+      "check-file/folder-naming-convention": [
+        "error",
+        { "src/**/": "KEBAB_CASE", "e2e/**/": "KEBAB_CASE" },
+        {
+          ignoreWords: ["@x"],
+          errorMessage:
+            "폴더 이름 {{ target }} 을 kebab-case 로 쓴다(entities 의 @x 슬롯만 예외) — 대소문자만 다른 이름이 생기면 대소문자를 안 가리는 파일 시스템에서 git 이 꼬인다",
+        },
+      ],
+    },
+  },
+  {
+    // E2E 스펙 · POM · fixture
+    files: ["e2e/**/*.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        syntax.noGivenWhenThenPrefix,
+        syntax.noPageRouteGlob,
+      ],
+    },
+  },
+  {
+    files: ["e2e/specs/**/*.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            {
+              name: "@playwright/test",
+              message:
+                "스펙은 @playwright/test 대신 e2e/fixtures 에서 test · expect 를 받는다 — fixture 를 거쳐야 Page Object 가 주입된다",
+            },
+          ],
+        },
+      ],
+    },
   },
   {
     // 300줄(빈 줄·주석 제외) 넘으면 경고만 — 섹션·훅·model 계산을 뺄 신호다(harness rules/fsd.md §6)
