@@ -130,6 +130,17 @@ const eslintConfig = defineConfig([
   },
   ...restrictions,
   {
+    // 루트 app/ 라우트 파일도 FSD 레이어를 public API 로만 쓰고, process.env 를 직접 읽지 않는다
+    files: ["app/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        { patterns: [fixtureRule, publicApiRule("app"), generatedRule] },
+      ],
+      "no-restricted-syntax": ["error", noProcessEnv],
+    },
+  },
+  {
     files: ["src/**/*.{ts,tsx}"],
     plugins: { boundaries, "import-x": importX, local },
     settings: {

@@ -129,6 +129,26 @@ describe("FSD 린트(레이어 _app · _pages)", () => {
   });
 });
 
+describe("루트 app/ 라우트 파일", () => {
+  it("슬라이스 안쪽 파일을 import 하면 막힌다", async () => {
+    expect(
+      await errorsOf(
+        'export { statusLabel as default } from "@/entities/article/model/status";\n',
+        "app/probe/page.tsx",
+      ),
+    ).toContain("no-restricted-imports");
+  });
+
+  it("process.env 를 읽으면 막힌다", async () => {
+    expect(
+      await errorsOf(
+        "export const a = process.env.SECRET_KEY;\n",
+        "app/probe/x.ts",
+      ),
+    ).toContain("no-restricted-syntax");
+  });
+});
+
 describe("접근성(jsx-a11y recommended)", () => {
   it("eslint-config-next 가 켜지 않던 규칙도 에러로 잡는다", async () => {
     expect(

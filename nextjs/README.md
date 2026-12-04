@@ -27,6 +27,8 @@ e2e/stub-api.ts           E2E 가짜 백엔드. 서버 컴포넌트의 fetch 는
 ```
 
 - 캐시: `next.config.ts`의 `cacheComponents: true`. `'use cache'`로 표시한 것만 캐시한다. 쓰기(Server Action)가 생기면 `features/<행동>/api/`에 두고 `updateTag("articles")`로 무효화한다
+- 환경 값은 서버가 요청을 받기 전에 루트 `instrumentation.ts`가 한 번 읽어 검사한다. 값이 빠지면 `next start`가 바로 실패한다(첫 요청 때 처음 읽으면 정적 셸 200을 보낸 뒤 터져 화면이 「불러오는 중」에 멈춘다)
+- 루트 `app/` 파일에도 public API · `process.env` 금지 린트가 걸린다
 - 빌드는 백엔드를 부르지 않는다. 목록은 요청 때 읽는다(`connection()`, 빌드 결과 `/`는 Partial Prerender). 빌드에도 `API_BASE_URL` 검사는 걸린다(CI는 빌드 단계에 값을 준다)
 
 ## 검증 명령
