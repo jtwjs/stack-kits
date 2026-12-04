@@ -29,7 +29,7 @@ export const componentFolder = {
     },
   },
   create(context) {
-    const parts = srcParts(context, context.filename);
+    const parts = srcParts(context.filename);
     const where = parts && fsdUnit(parts);
     if (!where || where.segment !== "ui") return {};
     const ui = parts.indexOf("ui", where.unit.length - 1);

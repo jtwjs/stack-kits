@@ -1,6 +1,6 @@
 import path from "node:path";
 
-import { fsdUnit, srcParts, startsWith } from "./fsd-path.js";
+import { appParts, fsdUnit, srcParts, startsWith } from "./fsd-path.js";
 
 // 상대 경로 import 는 @/ 경로 규칙(no-restricted-imports)에 안 걸린다. 그 빈칸 둘을 막는다.
 // outsideUnit: 상대 경로가 슬라이스(shared 는 세그먼트, app 은 레이어) 밖으로 나간다
@@ -18,19 +18,16 @@ export const relativeImport = {
     },
   },
   create(context) {
-    const from = srcParts(context, context.filename);
+    const from = srcParts(context.filename);
     const where = from && fsdUnit(from);
     if (!where) return {};
     const { unit, moduleDepth } = where;
 
     const check = (node, source) => {
       if (typeof source !== "string" || !source.startsWith(".")) return;
-      const target = path
-        .relative(
-          context.cwd,
-          path.resolve(path.dirname(context.filename), source),
-        )
-        .split(path.sep);
+      const target = appParts(
+        path.resolve(path.dirname(context.filename), source),
+      );
       if (!startsWith(target, unit)) {
         context.report({
           node,

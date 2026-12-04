@@ -275,6 +275,26 @@ describe("eslint.config.js", () => {
       ).toEqual([]);
     });
 
+    it("상위 폴더(모노레포 루트 · 에디터 워크스페이스)에서 돌려도 로컬 경로 규칙이 꺼지지 않는다", async () => {
+      const appDir = path.join(import.meta.dirname, "..");
+      const fromParent = new ESLint({ cwd: path.dirname(appDir) });
+      const [result] = await fromParent.lintText(
+        'import { y } from "../../article/model/y";\nexport const a = y;\n',
+        {
+          filePath: path.join(
+            path.basename(appDir),
+            "src/entities/user/ui/user-card.tsx",
+          ),
+        },
+      );
+      expect(result.messages.map((m) => m.ruleId)).toEqual(
+        expect.arrayContaining([
+          "local/relative-import",
+          "local/component-folder",
+        ]),
+      );
+    });
+
     it("2-2 경계 규칙: 해석되는 같은 레이어 슬라이스 import 는 막힌다", async () => {
       expect(
         await errorsOf(

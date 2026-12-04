@@ -4,8 +4,13 @@ import path from "node:path";
 // unit: 상대 경로가 머물 범위(슬라이스 · shared 세그먼트 · app). moduleDepth: unit 아래 모듈 폴더까지의 깊이
 const SLICED = ["pages", "widgets", "features", "entities"];
 
-export const srcParts = (context, file) => {
-  const rel = path.relative(context.cwd, file).split(path.sep);
+// 기준은 ESLint 를 돌린 폴더(cwd)가 아니라 이 kit 폴더다 — 모노레포 루트 · 에디터 워크스페이스에서 돌려도 규칙이 꺼지지 않는다
+const APP_ROOT = path.dirname(import.meta.dirname);
+
+export const appParts = (file) => path.relative(APP_ROOT, file).split(path.sep);
+
+export const srcParts = (file) => {
+  const rel = appParts(file);
   return rel[0] === "src" ? rel : null;
 };
 
