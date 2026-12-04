@@ -20,7 +20,7 @@ e2e/{specs,fixtures,pom}  Playwright. spec 은 fixtures 의 test·expect 와 pom
 
 ## 계약 → 타입
 
-화면 코드는 `src/shared/api/generated.ts`의 타입만 쓴다. 호출은 `shared/api/client.ts`의 `api`(openapi-fetch)를 `unwrap()`으로 감싸고, 실패 응답의 ProblemDetail은 `ApiError(status, detail)`로 바뀐다.
+화면 코드는 `src/shared/api/generated.ts`의 타입만 쓰고, `@/shared/api`가 다시 내보낸 이름으로 가져온다(생성 파일 직접 import는 lint가 막는다). 호출은 `shared/api/client.ts`의 `api`(openapi-fetch)를 `unwrap()`으로 감싸고, 실패 응답의 ProblemDetail은 `ApiError(status, detail)`로 바뀐다.
 
 1. 백엔드 계약이 바뀌면 `contracts/openapi.json`을 새 스냅샷으로 덮는다.
 2. `pnpm gen:api`로 `generated.ts`를 다시 만든다. 커밋본과 다르면 CI `contract` 단계가 실패한다.
@@ -36,7 +36,7 @@ e2e/{specs,fixtures,pom}  Playwright. spec 은 fixtures 의 test·expect 와 pom
 | test      | `pnpm test`                                                        | Vitest `unit` 프로젝트(jsdom, 브라우저 없음). API는 MSW(`src/shared/test/server.ts`). `asyncUtilTimeout` 4초                                                                                                                                                                                     |
 | stories   | `pnpm test:stories`                                                | Vitest `storybook` 프로젝트(chromium). `--changed`: 바뀐 파일을 import 하는 스토리만. `.storybook/`이 바뀌면 전부. 전체는 `pnpm test:stories:all`. verify 밖, CI 별도 잡                                                                                                                         |
 | build     | `pnpm build`                                                       |                                                                                                                                                                                                                                                                                                  |
-| e2e       | `pnpm test:e2e`                                                    | 브라우저 설치 필요(`pnpm exec playwright install chromium`). api는 `page.route`로 고정. verify 밖                                                                                                                                                                                                |
+| e2e       | `pnpm test:e2e`                                                    | 브라우저 설치 필요(`pnpm exec playwright install chromium`). api는 `page.route`로 고정(URL glob 대신 `url.pathname` 판정 함수). verify 밖                                                                                                                                                        |
 | 한 번에   | `pnpm verify`                                                      | format:check → lint → typecheck → test → build                                                                                                                                                                                                                                                   |
 | 계약      | `pnpm gen:api && git diff --exit-code src/shared/api/generated.ts` | CI `contract` 단계와 같다                                                                                                                                                                                                                                                                        |
 
