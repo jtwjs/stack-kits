@@ -64,6 +64,11 @@ tasks.withType<Test> {
     environment("UPDATE_CONTRACTS", System.getenv("UPDATE_CONTRACTS") ?: "")
 }
 
+// 플러그인 기본 ktlint(1.5.0, Kotlin 2.1 파서)는 Kotlin 2.4 문법(context parameters 등)을 못 읽는다
+ktlint {
+    version.set("1.8.0")
+}
+
 // Spring Boot BOM(dependency-management)은 모든 설정의 Kotlin 버전을 BOM 값으로 올린다.
 // ktlint 는 자기가 묶어 온 컴파일러로 파싱하므로, ktlint 설정만 선언된 버전으로 되돌린다(안 하면 "KtLint failed to parse file")
 configurations.matching { it.name.startsWith("ktlint") }.configureEach {
