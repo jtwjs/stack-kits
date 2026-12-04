@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { canPublish, statusLabel } from "./article-status";
+import { canPublish, statusLabel } from "./status";
 
-describe("article-status", () => {
+describe("status", () => {
   describe("statusLabel", () => {
     it("상태 코드를 화면 문구로 바꾼다", () => {
       expect(statusLabel("DRAFT")).toBe("초안");

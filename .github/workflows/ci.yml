@@ -47,8 +47,9 @@ jobs:
         run: pnpm typecheck
       - name: test
         run: pnpm test
-      - name: build
+      - name: build # 빌드는 백엔드를 부르지 않는다. env 검사만 통과하면 된다(src/shared/config/env.ts)
         run: pnpm build
+        env: { API_BASE_URL: "http://localhost:8080" }
 
   nextjs-e2e:
     runs-on: ubuntu-latest
