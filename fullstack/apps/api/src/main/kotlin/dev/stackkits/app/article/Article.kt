@@ -1,5 +1,7 @@
 package dev.stackkits.app.article
 
+import dev.stackkits.app.article.domain.ArticleState
+import dev.stackkits.app.article.domain.ArticleStatus
 import dev.stackkits.app.common.DomainException
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
@@ -36,24 +38,13 @@ class Article(
     @Column(nullable = false)
     val createdAt: Instant = Instant.now()
 
-    fun publish(now: Instant) {
-        if (!status.canMoveTo(ArticleStatus.PUBLISHED)) throw IllegalTransitionException(status, ArticleStatus.PUBLISHED)
-        status = ArticleStatus.PUBLISHED
-        publishedAt = now
+    fun toState() = ArticleState(status, publishedAt)
+
+    // 판정은 domain.decide 가 한다. 엔티티는 받아들여진 다음 상태를 옮겨 담기만 한다
+    fun moveTo(next: ArticleState) {
+        status = next.status
+        publishedAt = next.publishedAt
     }
-}
-
-enum class ArticleStatus {
-    DRAFT,
-    PUBLISHED,
-    ;
-
-    // 허용 전이표. 여기 없는 전이는 409.
-    fun canMoveTo(next: ArticleStatus): Boolean =
-        when (this) {
-            DRAFT -> next == PUBLISHED
-            PUBLISHED -> false
-        }
 }
 
 class IllegalTransitionException(

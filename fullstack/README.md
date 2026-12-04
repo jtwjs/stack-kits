@@ -1,6 +1,6 @@
 # fullstack kit
 
-웹+서버 모노레포. `apps/api`(Spring Boot 4.1 · Kotlin 2.3 · JDK 21 · MySQL 8.4)와 `apps/web`(React 19 · Vite · TypeScript · Node 24 · pnpm)이 OpenAPI 계약 하나로 묶인다.
+웹+서버 모노레포. `apps/api`(Spring Boot 4.2 · Kotlin 2.4 · JDK 21 · MySQL 8.4)와 `apps/web`(React 19 · Vite · TypeScript · Node 24 · pnpm)이 OpenAPI 계약 하나로 묶인다.
 
 ```
 compose.yaml              로컬 MySQL. apps/api 의 bootRun 이 자동 기동
@@ -37,7 +37,7 @@ apps/api 코드 ──(OpenApiContractTest)──▶ apps/api/contracts/openapi.
 | 단계 | 명령 | 비고 |
 |---|---|---|
 | format | `./gradlew ktlintCheck` | 고치기는 `./gradlew ktlintFormat` |
-| lint | — | detekt는 Kotlin 2.3 안정판 미지원 |
+| lint | — | detekt는 Kotlin 2.4 안정판 미지원 |
 | typecheck | `./gradlew compileKotlin compileTestKotlin` | |
 | test | `./gradlew test` | Docker 필요(Testcontainers MySQL). 계약 스냅샷 테스트 포함 |
 | build | `./gradlew build -x test` | test와 한 명령에 섞지 않는다 |
@@ -86,12 +86,13 @@ JDK 21이 필요하다. 기본 java가 다르면 `JAVA_HOME`을 21로 지정한�
 ## 예시 도메인(article) 제거 체크리스트
 
 apps/api
-- [ ] `apps/api/src/main/kotlin/dev/stackkits/app/article/` 삭제 (`Article.kt` · `ArticleController.kt` · `ArticleDtos.kt` · `ArticleRepository.kt` · `ArticleService.kt`)
-- [ ] `apps/api/src/test/kotlin/dev/stackkits/app/article/` 삭제 (`ArticleApiTest.kt` · `ArticleServiceTest.kt`). `X-Request-Id` 단언은 첫 API 테스트로 옮긴다
+- [ ] `apps/api/src/main/kotlin/dev/stackkits/app/article/` 삭제 (`Article.kt` · `ArticleController.kt` · `ArticleDtos.kt` · `ArticleRepository.kt` · `ArticleService.kt` · `domain/ArticleDecision.kt`)
+- [ ] `apps/api/src/test/kotlin/dev/stackkits/app/article/` 삭제 (`ArticleApiTest.kt` · `ArticleServiceTest.kt` · `domain/ArticleDecisionTest.kt`). `X-Request-Id` 단언은 첫 API 테스트로 옮긴다
+- [ ] 첫 `domain/` 패키지를 만든다. `ArchitectureTest.domainIsPure`는 `allowEmptyShould`가 없어서 `domain` 클래스가 0개면 실패한다(규칙이 실제로 검사하는지 보이게 일부러 그렇게 뒀다). 규칙 계산이 아직 없으면 이 규칙만 잠시 주석 처리하고 첫 `decide`를 둘 때 되살린다
 - [ ] `apps/api/src/main/resources/db/migration/V1__create_article.sql` 삭제 후 첫 테이블로 `V1__*.sql`을 새로 쓴다 (적용된 적 없을 때만)
 - [ ] `apps/api/http/article.http` 삭제
 - [ ] 스냅샷 재생성: `UPDATE_CONTRACTS=1 ./gradlew test --tests '*OpenApiContractTest'`
-- [ ] `ErrorHandler.kt` · `ArchitectureTest.kt`는 고칠 것 없음
+- [ ] `ErrorHandler.kt`는 고칠 것 없음. `ArchitectureTest.kt`의 나머지 규칙은 `allowEmptyShould(true)`라 대상 0개여도 통과
 
 apps/web
 - [ ] `apps/web/src/entities/article/` 삭제 (fixtures · `article.msw.ts` · 스토리 포함)

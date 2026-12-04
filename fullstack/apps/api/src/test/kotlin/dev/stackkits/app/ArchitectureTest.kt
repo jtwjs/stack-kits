@@ -28,6 +28,7 @@ class ArchitectureTest {
             .resideInAPackage("org.springframework.web..")
             .allowEmptyShould(true)
 
+    // allowEmptyShould 를 두지 않는다 — domain 클래스가 0개면 규칙이 깨져도 빨강이 날 자리가 없다(예시: article/domain)
     @ArchTest
     val domainIsPure = // domain 패키지는 Spring · JPA 를 모른다 — 규칙 계산(decide)은 순수 함수로 남긴다
         noClasses()
@@ -36,5 +37,4 @@ class ArchitectureTest {
             .should()
             .dependOnClassesThat()
             .resideInAnyPackage("org.springframework..", "jakarta.persistence..")
-            .allowEmptyShould(true)
 }

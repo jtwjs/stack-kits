@@ -1,5 +1,7 @@
 package dev.stackkits.app.article
 
+import dev.stackkits.app.article.domain.Decision
+import dev.stackkits.app.article.domain.decide
 import dev.stackkits.app.common.DomainException
 import org.springframework.data.domain.Sort
 import org.springframework.data.repository.findByIdOrNull
@@ -29,7 +31,11 @@ class ArticleService(
     @Transactional
     fun publish(id: Long): ArticleResponse {
         val article = find(id)
-        article.publish(Instant.now(clock)) // 변경 감지로 커밋 때 UPDATE
+        // 읽기 → decide → Accepted 일 때만 상태를 바꾼다(변경 감지로 커밋 때 UPDATE)
+        when (val decision = decide(article.toState(), Instant.now(clock))) {
+            is Decision.Accepted -> article.moveTo(decision.next)
+            is Decision.Rejected -> throw IllegalTransitionException(decision.from, decision.to)
+        }
         return ArticleResponse.from(article)
     }
 
