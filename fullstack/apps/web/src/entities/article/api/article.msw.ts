@@ -1,4 +1,4 @@
-import { http, HttpResponse } from "msw";
+import { http, HttpResponse } from "msw/http";
 import { draftArticle, publishedArticle } from "../fixtures";
 import type { Article } from "../model/types";
 

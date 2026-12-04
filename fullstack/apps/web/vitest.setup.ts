@@ -1,7 +1,10 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup, configure } from "@testing-library/react";
-import { afterAll, afterEach, beforeAll } from "vitest";
-import { server } from "./src/shared/test/server";
+import { afterAll, afterEach, beforeAll, vi } from "vitest";
+import { server } from "./src/shared/msw/server";
+
+// zustand 스토어를 테스트마다 처음 상태로 되돌린다(__mocks__/zustand.ts, zustand 공식 Testing 안내 꼴)
+vi.mock("zustand");
 
 // findBy*·waitFor 기본 1초는 CI 러너에서 간헐 실패를 낸다
 configure({ asyncUtilTimeout: 4000 });

@@ -3,6 +3,7 @@ import boundaries from "eslint-plugin-boundaries";
 import checkFile from "eslint-plugin-check-file";
 import { createTypeScriptImportResolver } from "eslint-import-resolver-typescript";
 import { importX } from "eslint-plugin-import-x";
+import jsxA11y from "eslint-plugin-jsx-a11y";
 import reactHooks from "eslint-plugin-react-hooks";
 import reactRefresh from "eslint-plugin-react-refresh";
 import storybook from "eslint-plugin-storybook";
@@ -57,11 +58,18 @@ const generatedRule = {
   message:
     "계약 생성 파일을 직접 import 하지 말고 @/shared/api 가 다시 내보낸 이름을 쓴다 — 생성물이 바뀌어도 고칠 곳이 shared/api 한 곳이다",
 };
-// 표시 부품(shared/ui · entities/*/ui)은 데이터를 props 로 받는다
+// 표시 부품(shared/ui · entities/*/ui)은 데이터를 props 로 받는다.
+// QueryErrorResetBoundary 는 데이터를 가져오지 않고 실패한 쿼리를 되돌리기만 해서 shared/ui/async-boundary 가 쓴다
 const serverStateRule = {
   group: ["@tanstack/react-query", "@tanstack/react-query/**", "swr", "swr/**"],
+  allowImportNames: ["QueryErrorResetBoundary"],
   message:
     "표시 부품(shared/ui · entities/*/ui)에서 서버 상태 도구를 쓰지 말고 데이터를 props 로 받는다 — 표시 부품이 데이터를 가져오면 스토리 · 다른 화면에서 못 쓴다. 쿼리는 화면 · 섹션이나 model/ 훅이 쥔다",
+};
+const clientStateRule = {
+  group: ["zustand", "zustand/**"],
+  message:
+    "표시 부품(shared/ui · entities/*/ui)에서 zustand 스토어를 쓰지 말고 값을 props 로 받는다 — 표시 부품이 스토어를 읽으면 스토리 · 다른 화면에서 못 쓴다. 스토어는 화면 · 섹션이나 model/ 훅이 읽는다",
 };
 const modelToUiRule = {
   regex: "^(\\.\\./)+ui(/|$)",
@@ -102,7 +110,7 @@ const restrictions = LAYERS.flatMap((layer) => {
             rules: {
               "no-restricted-imports": [
                 "error",
-                { patterns: [...body, serverStateRule] },
+                { patterns: [...body, serverStateRule, clientStateRule] },
               ],
             },
           },
@@ -119,6 +127,17 @@ const restrictions = LAYERS.flatMap((layer) => {
     },
   ];
 });
+
+// 라우트 파일(src/routes, TanStack Router 파일 기반)은 FSD 레이어 밖이다. pages · entities 의 public API 만 가져와 붙인다
+const routeRestrictions = {
+  files: ["src/routes/**/*.{ts,tsx}"],
+  rules: {
+    "no-restricted-imports": [
+      "error",
+      { patterns: [fixtureRule, publicApiRule("routes"), generatedRule] },
+    ],
+  },
+};
 
 // no-restricted-syntax 도 덮어쓰므로 파일 종류마다 전체 목록을 만든다
 const syntax = {
@@ -191,6 +210,19 @@ const syntax = {
     message:
       "JSX 속성에 여러 줄 화살표를 쓰지 않는다 — 이름 있는 핸들러로 뺀다(한 줄 위임 () => f(id) 은 허용)",
   },
+  noImportMetaEnv: {
+    selector:
+      "MemberExpression[object.type='MetaProperty'][property.name='env']",
+    message:
+      "import.meta.env 를 직접 읽지 말고 @/shared/config 의 env 를 쓴다 — 값 검사(zod)가 shared/config/env.ts 한 곳이라야 값이 빠졌을 때 첫 화면 전에 실패한다",
+  },
+  // app/main.tsx 의 개발 서버 가짜 API 시작만 import.meta.env.DEV 를 읽는다(빌드 때 상수로 바뀌어 운영 번들에서 MSW 가 빠진다)
+  noImportMetaEnvExceptDev: {
+    selector:
+      "MemberExpression[object.type='MetaProperty'][property.name='env']:not(MemberExpression[property.name='DEV'] > MemberExpression.object)",
+    message:
+      "import.meta.env 는 개발 서버 가짜 API 시작(import.meta.env.DEV)만 읽는다. 다른 값은 @/shared/config 의 env 를 쓴다",
+  },
   noGivenWhenThenPrefix: {
     selector:
       "CallExpression:matches([callee.name=/^(describe|it|test)$/], [callee.object.name=/^(describe|it|test)$/]) > Literal.arguments:first-child[value=/^(Given|When|Then):/]",
@@ -207,8 +239,14 @@ const COMMON_SYNTAX = [
   syntax.noTypeAssertion,
   syntax.noExportAll,
   syntax.noLifecycleHook,
+  syntax.noImportMetaEnv,
 ];
 const restrictedSyntax = (...extra) => ["error", ...COMMON_SYNTAX, ...extra];
+const restrictedSyntaxWithoutEnv = (...extra) => [
+  "error",
+  ...COMMON_SYNTAX.filter((rule) => rule !== syntax.noImportMetaEnv),
+  ...extra,
+];
 
 export default defineConfig([
   globalIgnores([
@@ -217,6 +255,8 @@ export default defineConfig([
     "test-results",
     "storybook-static",
     "src/shared/api/generated.ts",
+    "src/routeTree.gen.ts",
+    "public/mockServiceWorker.js",
   ]),
   {
     files: ["**/*.{ts,tsx}"],
@@ -230,6 +270,7 @@ export default defineConfig([
   },
   ...storybook.configs["flat/recommended"],
   ...restrictions,
+  routeRestrictions,
   {
     files: ["src/**/*.{ts,tsx}"],
     plugins: { boundaries, "import-x": importX, local },
@@ -246,18 +287,33 @@ export default defineConfig([
           capture: ["provider", "consumer"],
         },
       ],
-      "boundaries/elements": SLICED.map((layer) => ({
-        type: layer,
-        pattern: `src/${layer}/*`,
-        capture: ["slice"],
-      })),
+      "boundaries/elements": [
+        { type: "app", pattern: "src/app" },
+        ...SLICED.map((layer) => ({
+          type: layer,
+          pattern: `src/${layer}/*`,
+          capture: ["slice"],
+        })),
+        { type: "shared", pattern: "src/shared/*", capture: ["segment"] },
+      ],
     },
     rules: {
       "boundaries/dependencies": [
         "error",
         {
-          default: "allow",
+          // 막음이 기본이다. 허용 정책에 없는 레이어 사이 import 는 모두 막힌다(src/routes 처럼 레이어 밖 파일 · 바깥 패키지는 보지 않는다)
+          default: "disallow",
+          message:
+            "{{ from.element.type }} 는 {{ to.element.type }} 를 import 하지 않는다 — 위 레이어가 아래 레이어만 쓴다(app → pages → widgets → features → entities → shared). 아래가 위를 알면 위를 고칠 때 아래가 같이 깨진다",
           policies: [
+            ...LAYERS.map((layer, i) => ({
+              from: { element: { type: layer } },
+              allow: { to: { element: { types: LAYERS.slice(i + 1) } } },
+            })),
+            {
+              from: { element: { type: "shared" } },
+              allow: { to: { element: { type: "shared" } } },
+            },
             {
               from: { element: { types: SLICED } },
               disallow: {
@@ -288,7 +344,7 @@ export default defineConfig([
         },
       ],
       "import-x/no-cycle": "error",
-      // boundaries 는 경로 해석에 실패한 import 를 조용히 통과시킨다(default: allow). 해석 실패를 여기서 에러로 드러낸다
+      // boundaries 는 경로 해석에 실패한 import 를 조용히 통과시킨다. 해석 실패를 여기서 에러로 드러낸다
       "import-x/no-unresolved": "error",
       "@typescript-eslint/no-explicit-any": "error",
       "local/no-comments": "error",
@@ -339,6 +395,26 @@ export default defineConfig([
     },
   },
   {
+    // import.meta.env 를 읽는 곳은 값 검사 파일 하나(harness rules fsd.md §3 환경 변수)
+    files: ["src/shared/config/env.ts"],
+    rules: {
+      "no-restricted-syntax": restrictedSyntaxWithoutEnv(
+        syntax.noExportDefault,
+        syntax.noHookOutsideModel,
+      ),
+    },
+  },
+  {
+    files: ["src/app/main.tsx"],
+    rules: {
+      "no-restricted-syntax": restrictedSyntaxWithoutEnv(
+        syntax.noImportMetaEnvExceptDev,
+        syntax.noExportDefault,
+        syntax.noMultilineJsxArrow,
+      ),
+    },
+  },
+  {
     files: ["src/**/*.msw.*"],
     rules: { "no-restricted-syntax": restrictedSyntax(syntax.noExportDefault) },
   },
@@ -360,7 +436,9 @@ export default defineConfig([
   },
   {
     // 폴더 · 파일 이름은 kebab-case — 대소문자만 다른 이름이 생기면 대소문자를 안 가리는 파일 시스템에서 git 이 꼬인다
+    // 라우트 파일(src/routes)은 TanStack Router 이름 규칙(__root.tsx · $ 파라미터 · _ 접두)을 따른다
     files: ["src/**/*.{ts,tsx}", "e2e/**/*.ts"],
+    ignores: ["src/routes/**"],
     plugins: { "check-file": checkFile },
     rules: {
       "check-file/filename-naming-convention": [
@@ -410,6 +488,11 @@ export default defineConfig([
         },
       ],
     },
+  },
+  {
+    // 접근성 권장 규칙(jsx-a11y recommended)
+    files: ["src/**/*.tsx"],
+    ...jsxA11y.flatConfigs.recommended,
   },
   {
     // 300줄(빈 줄·주석 제외) 넘으면 경고만 — 섹션·훅·model 계산을 뺄 신호다(harness rules/fsd.md §6)

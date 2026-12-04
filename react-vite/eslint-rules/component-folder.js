@@ -3,7 +3,7 @@ import path from "node:path";
 import { fsdUnit, srcParts } from "./fsd-path.js";
 
 // ui 세그먼트의 파일은 컴포넌트 폴더 ui/<이름>/ 하나에 모으고, 파일 이름은 폴더 이름을 따른다.
-// 딸린 파일은 아래 일곱 종류. 밖에서 index.ts 로만 가져오는 것은 local/relative-import(intoModule) 와 public API 규칙이 막는다
+// 딸린 파일은 아래 여섯 종류(MSW 핸들러는 흉내 내는 요청 함수 옆 api/). 밖에서 index.ts 로만 가져오는 것은 local/relative-import(intoModule) 와 public API 규칙이 막는다
 const allowedFiles = (name) => [
   "index.ts",
   `${name}.tsx`,
@@ -11,7 +11,6 @@ const allowedFiles = (name) => [
   `${name}.stories.tsx`,
   `${name}.type.ts`,
   `${name}.constant.ts`,
-  `${name}.msw.ts`,
 ];
 
 export const componentFolder = {

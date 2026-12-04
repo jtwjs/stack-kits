@@ -4,6 +4,8 @@ import type { Page } from "@playwright/test";
 export const createArticlesPage = (page: Page) => ({
   goto: () => page.goto("/"),
   item: (text: string) => page.getByText(text),
+  alert: () => page.getByRole("alert"),
+  retry: () => page.getByRole("button", { name: "다시 시도" }).click(),
 });
 
 export type ArticlesPage = ReturnType<typeof createArticlesPage>;
