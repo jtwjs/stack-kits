@@ -1,38 +1,28 @@
-import { useEffect, useState } from "react";
-import { type Article, ArticleList, getArticles } from "@/entities/article";
+import type { ErrorBoundaryFallbackProps } from "@suspensive/react";
 import { ApiError } from "@/shared/api";
+import { AsyncBoundary } from "@/shared/ui/async-boundary";
+import { ArticlesSection } from "../articles-section";
 
-type State =
-  | { kind: "loading" }
-  | { kind: "ok"; articles: Article[] }
-  | { kind: "error"; message: string };
+const errorMessage = (error: Error) =>
+  error instanceof ApiError ? error.detail : "불러오지 못했습니다.";
 
-export const ArticlesPage = () => {
-  const [state, setState] = useState<State>({ kind: "loading" });
+const ArticlesError = ({ error, reset }: ErrorBoundaryFallbackProps) => (
+  <div role="alert" className="flex items-center gap-2">
+    <p>{errorMessage(error)}</p>
+    <button type="button" onClick={reset} className="underline">
+      다시 시도
+    </button>
+  </div>
+);
 
-  useEffect(() => {
-    let alive = true;
-    getArticles()
-      .then((articles) => alive && setState({ kind: "ok", articles }))
-      .catch(
-        (e: unknown) =>
-          alive &&
-          setState({
-            kind: "error",
-            message: e instanceof ApiError ? e.detail : "불러오지 못했습니다.",
-          }),
-      );
-    return () => {
-      alive = false;
-    };
-  }, []);
-
-  return (
-    <main>
-      <h1>기사</h1>
-      {state.kind === "loading" && <p>불러오는 중…</p>}
-      {state.kind === "error" && <p role="alert">{state.message}</p>}
-      {state.kind === "ok" && <ArticleList articles={state.articles} />}
-    </main>
-  );
-};
+export const ArticlesPage = () => (
+  <main className="flex flex-col gap-4 p-6">
+    <h1 className="text-2xl font-bold">기사</h1>
+    <AsyncBoundary
+      pendingFallback={<p>불러오는 중…</p>}
+      rejectedFallback={ArticlesError}
+    >
+      <ArticlesSection />
+    </AsyncBoundary>
+  </main>
+);

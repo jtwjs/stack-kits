@@ -1,11 +1,18 @@
 import { storybookTest } from "@storybook/addon-vitest/vitest-plugin";
+import tailwindcss from "@tailwindcss/vite";
+import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import react from "@vitejs/plugin-react";
 import { playwright } from "@vitest/browser-playwright";
 import path from "node:path";
 import { configDefaults, defineConfig } from "vitest/config";
 
 export default defineConfig({
-  plugins: [react()],
+  // 라우터 플러그인은 react() 보다 앞에 둔다. src/routes/ 를 읽어 src/routeTree.gen.ts 를 다시 쓴다
+  plugins: [
+    tanstackRouter({ target: "react", autoCodeSplitting: true }),
+    react(),
+    tailwindcss(),
+  ],
   resolve: { tsconfigPaths: true },
   server: {
     // 같은 출처: 브라우저는 /api 로만 부르고 dev 서버가 api 로 넘긴다. 그래서 api 에 CORS 설정이 없다.

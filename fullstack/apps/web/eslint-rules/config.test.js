@@ -313,4 +313,109 @@ describe("eslint.config.js", () => {
       expect(rules).toContain("import-x/no-unresolved");
     });
   });
+
+  describe("하네스 FE 스택 규칙(2026-12-04) — 일부러 위반한 코드", () => {
+    it("경계 규칙은 막음이 기본이라 아래 레이어가 위 레이어를 import 하면 막고, 위에서 아래는 통과한다", async () => {
+      expect(
+        await errorsOf(
+          'import { ArticlesPage } from "@/pages/articles";\nexport const a = ArticlesPage;\n',
+          "src/entities/article/model/x.ts",
+        ),
+      ).toContain("boundaries/dependencies");
+      expect(
+        await errorsOf(
+          'import { cn } from "@/shared/lib";\nimport { ArticleList } from "@/entities/article";\nexport const a = [cn, ArticleList];\n',
+          "src/pages/articles/model/x.ts",
+        ),
+      ).toEqual([]);
+    });
+
+    it("shared/config/env.ts 밖에서 import.meta.env 를 읽으면 막는다", async () => {
+      const code = "export const e = import.meta.env.VITE_API_URL;\n";
+      expect(await errorsOf(code, "src/shared/lib/e.ts")).toContain(
+        "no-restricted-syntax",
+      );
+      expect(await errorsOf(code, "src/shared/config/env.ts")).toEqual([]);
+    });
+
+    it("app/main.tsx 는 import.meta.env.DEV 만 읽는다", async () => {
+      expect(
+        await errorsOf(
+          "export const dev = import.meta.env.DEV;\n",
+          "src/app/main.tsx",
+        ),
+      ).toEqual([]);
+      expect(
+        await errorsOf(
+          "export const url = import.meta.env.VITE_API_URL;\n",
+          "src/app/main.tsx",
+        ),
+      ).toContain("no-restricted-syntax");
+    });
+
+    it("표시 부품(entities ui · shared ui)에서 zustand 를 import 하면 막는다", async () => {
+      const code =
+        'import { create } from "zustand";\nexport const c = create;\n';
+      expect(
+        await errorsOf(
+          code,
+          "src/entities/article/ui/article-list/article-list.constant.ts",
+        ),
+      ).toContain("no-restricted-imports");
+      expect(
+        await errorsOf(code, "src/shared/ui/button/button.constant.ts"),
+      ).toContain("no-restricted-imports");
+      expect(
+        await errorsOf(code, "src/entities/article/model/x.ts"),
+      ).not.toContain("no-restricted-imports");
+    });
+
+    it("표시 부품은 QueryErrorResetBoundary 만 가져올 수 있고 useQuery 는 막힌다", async () => {
+      expect(
+        await errorsOf(
+          'import { QueryErrorResetBoundary } from "@tanstack/react-query";\nexport const b = QueryErrorResetBoundary;\n',
+          "src/shared/ui/button/button.constant.ts",
+        ),
+      ).toEqual([]);
+      expect(
+        await errorsOf(
+          'import { QueryErrorResetBoundary, useQuery } from "@tanstack/react-query";\nexport const b = [QueryErrorResetBoundary, useQuery];\n',
+          "src/shared/ui/button/button.constant.ts",
+        ),
+      ).toContain("no-restricted-imports");
+    });
+
+    it("접근성 권장 규칙(jsx-a11y)이 켜져 있다", async () => {
+      expect(
+        await errorsOf(
+          'export const Pic = () => <img src="a.png" />;\n',
+          "src/shared/ui/pic/pic.tsx",
+        ),
+      ).toContain("jsx-a11y/alt-text");
+    });
+
+    it("라우트 파일은 kebab-case · 경계 규칙 밖이고, 슬라이스 안쪽 파일은 막힌다", async () => {
+      expect(
+        await errorsOf(
+          'import { createFileRoute } from "@tanstack/react-router";\nimport { ArticlesPage } from "@/pages/articles";\nexport const Route = createFileRoute("/posts/$postId")({ component: ArticlesPage });\n',
+          "src/routes/posts.$postId.tsx",
+        ),
+      ).toEqual([]);
+      expect(
+        await errorsOf(
+          'import { createFileRoute } from "@tanstack/react-router";\nimport { ArticlesPage } from "@/pages/articles/ui/articles-page";\nexport const Route = createFileRoute("/posts/$postId")({ component: ArticlesPage });\n',
+          "src/routes/posts.$postId.tsx",
+        ),
+      ).toContain("no-restricted-imports");
+    });
+
+    it("컴포넌트 폴더에 MSW 핸들러(.msw.ts)를 두면 막는다", async () => {
+      expect(
+        await errorsOf(
+          "export const a = 1;\n",
+          "src/entities/article/ui/article-list/article-list.msw.ts",
+        ),
+      ).toContain("local/component-folder");
+    });
+  });
 });

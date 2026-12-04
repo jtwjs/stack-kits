@@ -19,5 +19,5 @@
       "@/*": ["./src/*"]
     }
   },
-  "include": ["src", "e2e", ".storybook", "*.ts"]
+  "include": ["src", "e2e", ".storybook", "__mocks__", "*.ts"]
 }
