@@ -55,7 +55,7 @@ JDK 21이 필요하다. 기본 java가 다르면 `JAVA_HOME`을 21로 지정한�
 | test | `pnpm test` | Vitest `unit` 프로젝트(jsdom, 브라우저 없음). API는 MSW(`src/shared/msw/server.ts`). `asyncUtilTimeout` 4초 |
 | stories | `pnpm test:stories` | Vitest `storybook` 프로젝트(chromium). `--changed`: 바뀐 파일을 import 하는 스토리만. `.storybook/`이 바뀌면 전부. 전체는 `pnpm test:stories:all`. verify 밖 |
 | build | `pnpm build` | |
-| e2e | `pnpm test:e2e` | 브라우저 설치 필요(`pnpm exec playwright install chromium`). api는 `page.route`로 고정(URL glob 대신 `url.pathname` 판정 함수). 서버를 재사용하지 않고 전용 포트 4317로 새로 띄운다. verify 밖 |
+| e2e | `pnpm test:e2e` | 브라우저 설치 필요(`pnpm exec playwright install chromium`). api는 `page.route`로 고정(URL glob 대신 `url.pathname` 판정 함수). 스텁 안 된 `/api/` 호출은 fixtures가 501로 답하고 테스트 끝에 실패시킨다. 서버를 재사용하지 않고 전용 포트 4317로 새로 띄운다. verify 밖 |
 | 한 번에 | `pnpm verify` | format:check → lint → typecheck → test → build |
 | 계약 | `pnpm gen:api && git diff --exit-code src/shared/api/generated.ts` | CI `contract` 잡과 같다 |
 

@@ -8,7 +8,7 @@ cp .env.example .env.local   # API_BASE_URL 을 백엔드 주소로
 pnpm dev
 ```
 
-백엔드 없이 `pnpm dev`를 띄우면 목록 fetch가 실패해 `app/error.tsx`(「화면을 그리지 못했습니다」)가 뜬다. 화면만 보려면 `node e2e/stub-api.ts`(고정 JSON, 4318번)를 띄우고 `API_BASE_URL=http://localhost:4318`로 둔다.
+백엔드 없이 `pnpm dev`를 띄우면 목록 fetch가 실패해 `app/error.tsx`(「화면을 그리지 못했습니다」)가 뜬다. 화면만 보려면 `node e2e/setup/stub-api.ts`(고정 JSON, 4318번)를 띄우고 `API_BASE_URL=http://localhost:4318`로 둔다.
 
 ## 구조
 
@@ -23,7 +23,8 @@ src/                      FSD 레이어: _app · _pages · widgets · features �
   shared/config/env.ts    서버 전용 환경 값(server-only + zod). 다른 파일은 process.env 를 읽지 않는다(린트)
   shared/lib/cn.ts        clsx + tailwind-merge. 변형은 cva(StatusBadge)
 eslint-rules/             FSD 로컬 규칙(react-vite kit 에서 옮김, 레이어 이름만 다르다) + 일부러 위반한 코드로 설정을 검사하는 테스트
-e2e/stub-api.ts           E2E 가짜 백엔드. 서버 컴포넌트의 fetch 는 브라우저를 거치지 않아 page.route 로 못 가로챈다
+e2e/{specs,fixtures,pom}  Playwright. spec 은 fixtures 의 test·expect 와 pom 의 Page Object 를 쓴다
+e2e/setup/stub-api.ts     E2E 가짜 백엔드. 서버 컴포넌트의 fetch 는 브라우저를 거치지 않아 page.route 로 못 가로챈다. 스텁 안 된 호출은 501 로 답하고 테스트 끝에 실패시킨다
 ```
 
 - 캐시: `next.config.ts`의 `cacheComponents: true`. `'use cache'`로 표시한 것만 캐시한다. 쓰기(Server Action)가 생기면 `features/<행동>/api/`에 두고 `updateTag("articles")`로 무효화한다
@@ -48,7 +49,7 @@ e2e/stub-api.ts           E2E 가짜 백엔드. 서버 컴포넌트의 fetch 는
 
 - [ ] `src/entities/article/` 삭제
 - [ ] `src/_pages/home/ui/articles-section/` 삭제, `home-page.tsx`에서 사용처 제거
-- [ ] `e2e/stub-api.ts`의 경로와 `e2e/home.spec.ts`의 단언을 새 화면에 맞게 바꾼다
+- [ ] `e2e/setup/stub-api.ts`의 경로와 `e2e/specs/home.spec.ts` · `e2e/pom/home.page.ts`를 새 화면에 맞게 바꾼다(`e2e/fixtures/index.ts`의 픽스처도 같이)
 - [ ] 테스트 파일이 0개가 되면 `vitest run`이 실패한다. 첫 테스트를 같이 넣는다
 - [ ] `pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build`로 확인
 
