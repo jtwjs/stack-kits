@@ -8,6 +8,7 @@ type Fixtures = { articlesPage: ArticlesPage };
 export const test = base.extend<Fixtures>({
   // 모든 /api/ 호출의 기본 응답은 501 + 경로다. spec 의 page.route 가 나중에 걸리므로 먼저 받는다(Playwright 는 나중 등록을 먼저 본다).
   // 스텁 안 된 호출이 하나라도 있었으면 테스트 끝에 실패한다 — 200 · {} 로 넘기면 화면이 원인 모를 오류로 깨진다
+  // spec 스텁은 page.route 로 건다 — context.route 는 page 에 걸린 이 기본 스텁에 가려진다
   page: async ({ page }, provide) => {
     const unstubbed: string[] = [];
     await page.route(
