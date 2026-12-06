@@ -270,6 +270,44 @@ const eslintConfig = defineConfig([
       ],
     },
   },
+  {
+    // E2E 스펙 · POM · fixture (기준: react-vite kit 의 같은 블록)
+    files: ["e2e/**/*.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            "CallExpression:matches([callee.name=/^(describe|it|test)$/], [callee.object.name=/^(describe|it|test)$/]) > Literal.arguments:first-child[value=/^(Given|When|Then):/]",
+          message:
+            "테스트 이름에 Given: · When: · Then: 접두를 붙이지 말고 문장으로 쓴다 — describe · it 계층이 이미 전제 · 결과를 나눈다",
+        },
+        {
+          selector:
+            "CallExpression[callee.type='MemberExpression'][callee.property.name='route'] > :matches(Literal:not([regex]), TemplateLiteral).arguments:first-child",
+          message:
+            'page.route 에 URL glob 문자열을 넘기지 말고 (url) => url.pathname.startsWith("/api/") 처럼 경로로 거른다 — glob 은 개발 서버가 내려주는 소스 모듈 경로까지 잡아 오류 없이 빈 화면만 뜰 수 있다. 서버 컴포넌트의 fetch 는 page.route 로 못 가로채니 e2e/setup/stub-api.ts 에 더한다',
+        },
+      ],
+    },
+  },
+  {
+    files: ["e2e/specs/**/*.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            {
+              name: "@playwright/test",
+              message:
+                "스펙은 @playwright/test 대신 e2e/fixtures 에서 test · expect 를 받는다 — fixture 를 거쳐야 Page Object 가 주입되고 스텁 누락 검사가 돈다",
+            },
+          ],
+        },
+      ],
+    },
+  },
 ]);
 
 export default eslintConfig;
