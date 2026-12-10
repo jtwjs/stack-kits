@@ -118,7 +118,7 @@
 |---|---|---|---|
 | kt-1 · kt-3 | DTO의 `?`는 비즈니스상 빌 때만 | 글로만 | 응답 DTO의 `?` 변화는 스냅샷 diff로 드러난다 |
 | kt-2 | `requireNotNull` 한 번, `!!` 흩뿌림 금지 | 글로만 | 「흩뿌림」은 개수 판정이다 |
-| kt-4 | 요청 DTO는 `?` + `@NotBlank`, `-Xannotation-default-target=param-property` | 글로만(막는 장치 없음, 확인함) | 2026-12-10 실측: 플래그를 빼도 `ArticleApiTest` 3건이 통과한다. 400 케이스가 통과하므로 `@NotBlank`는 플래그 없이도 걸린다. 원인 추정: Kotlin 2.4에서 이 대상 규칙이 기본값이 됐다. 하네스 글 · kit 주석과 어긋남(§7) |
+| kt-4 | 요청 DTO는 `?` + `@NotBlank`, `-Xannotation-default-target=param-property` | 글로만(막는 장치 없음, 확인함) | 2026-12-10 실측: 플래그를 빼도 `ArticleApiTest` 3건이 통과한다. 400 케이스가 통과하므로 `@NotBlank`는 플래그 없이도 걸린다. 원인 확인: Kotlin 2.4.21 컴파일러가 이 플래그를 「현재 언어 버전 2.4에서 불필요(redundant)」라고 경고한다. 하네스 글 · kit 주석과 어긋남(§7) |
 | kt-5 | 엔티티는 `data class` 금지 | 장치 더함 | A3 |
 | kt-6 | `plugin.jpa` · `plugin.spring` | kit 기본값 | `build.gradle.kts` |
 | kt-7 | 생성자 주입, 필드 주입 금지 | 장치 더함 | A2 |
@@ -156,22 +156,22 @@ A는 ArchUnit 규칙(Docker 없이 돈다), F는 파일 · 클래스패스 검�
 
 | 장치 | 막는 것 | 판정 |
 |---|---|---|
-| A1 | 표준 출력 | 어떤 클래스도 `System.out` · `System.err`에 접근하지 않고, `kotlin.io.ConsoleKt`의 `print` · `println`을 부르지 않는다. Kotlin `println`은 바이트코드에서 `ConsoleKt` 호출이라 ArchUnit 기본 규칙(`System.out` 접근)만으로는 안 잡힌다(추정, 위반 코드 테스트로 확인) |
+| A1 | 표준 출력 | 어떤 클래스도 `System.out` · `System.err`에 접근하지 않고, `kotlin.io.ConsoleKt`의 `print` · `println`을 부르지 않는다. Kotlin `println`은 인라인돼 바이트코드에 `System.out` 접근으로 남는다(지휘 리뷰 확인). `ConsoleKt` 분기는 인라인되지 않는 경우의 예비다 |
 | A2 | 필드 주입 | ArchUnit `GeneralCodingRules.NO_CLASSES_SHOULD_USE_FIELD_INJECTION`. `@Autowired lateinit var`가 필드에 붙는지 위반 코드로 확인 |
 | A3 | 엔티티 `data class` | `@Entity` 클래스에 `copy` · `component1` 메서드가 없다(Kotlin `data class`의 바이트코드 흔적) |
-| A4 | enum 순서 번호 저장 | `@Entity` 클래스의 enum 타입 필드는 `@Enumerated(EnumType.STRING)`을 단다 |
+| A4 | enum 순서 번호 저장 | `@Entity` 클래스의 enum 필드와 원소가 enum인 컬렉션 필드는 `@Enumerated(EnumType.STRING)`을 단다. `Map` 필드는 키가 enum이면 `@MapKeyEnumerated(EnumType.STRING)`, 값이 enum이면 `@Enumerated(EnumType.STRING)`을 단다 |
 | A5 | 시간대 없는 시각 | 어떤 필드도 `LocalDateTime` 타입이 아니다 |
-| A6 | `domain/`의 현재 시각 · 난수 ID | `..domain..` 클래스는 `Instant.now` · `LocalDateTime.now` · `LocalDate.now` · `Clock.system*` · `UUID.randomUUID`를 부르지 않는다 |
+| A6 | `domain/`의 현재 시각 · 난수 ID | `..domain..` 클래스는 `Instant.now` · `LocalDateTime.now` · `LocalDate.now` · `Clock.system*` · `UUID.randomUUID`와 Kotlin 표준 `kotlin.time.Clock.System.now` · `kotlin.uuid.Uuid.random` · `kotlin.random.Random`(기본 인스턴스의 모든 메서드)을 부르지 않는다 |
 | A7 | 프록시가 못 가로채는 `@Transactional` | `@Transactional` 메서드는 `private`이 아니다 |
 | A8 | 엔티티 · `Map` · `Any` 응답 | `@RestController` 클래스의 public 메서드 반환 타입(타입 인자 포함)에 `@Entity` 클래스 · `Map` · `Object`가 없다 |
 | A9 | 문서 없는 엔드포인트 | `@RestController`의 `@*Mapping` 메서드는 `@Operation`을 단다 |
 | A10 | 유료 호출 입구 우회 | 이름이 `PaidGateway`로 끝나지 않는 클래스는 이름이 `PaidClient`로 끝나는 클래스에 의존하지 않는다. `allowEmptyShould(true)`(kit에 유료 호출이 없다) |
 | F1 | 순번 마이그레이션 | `db/migration`의 파일 이름이 `V<14자리 숫자>__<의도>.sql`이다 |
-| F2 | 설정 파일의 비밀값 · `ddl-auto` | `src/main/resources/application*.yml`에서 키 이름이 `password` · `secret` · `token` · `api-key`로 끝나는 값은 `${...}`만 쓴다. `ddl-auto`는 `validate` 또는 `none`이다 |
+| F2 | 설정 파일의 비밀값 · `ddl-auto` | `src/main/resources/application*.yml`에서 키 이름이 `password` · `secret` · `token` · `(api|private|signing|secret|access|client)[-_]?key`로 끝나는 값은 `${...}`만 쓴다. 값이 `true` · `false` · 숫자면 비밀값으로 보지 않는다. `ddl-auto`는 `validate` 또는 `none`이다 |
 | F3 | 손 확인 요청이 없는 엔드포인트 | `contracts/openapi.json`의 경로 · 메서드마다 `http/*.http`에 맞는 요청 줄이 하나 이상 있다(`{id}`는 아무 경로 조각과 맞는다) |
 | F4 | H2 | 테스트 클래스패스에서 `org.h2.Driver`를 못 찾는다 |
 | F5 | 인라인 enum | `contracts/openapi.json`의 `components.schemas.*.properties.*`에 `enum` 키가 없다(배열 `items` 안 포함). enum은 `$ref`로만 |
-| F6 | DB 꼴이 빠진 테이블 | `db/migration`의 `CREATE TABLE` 문마다 `ENGINE` · `CHARSET` · `COLLATE` · 테이블 `COMMENT`가 있고, 컬럼 정의 줄마다 `COMMENT`가 있다(`PRIMARY KEY` · `UNIQUE` · `KEY` · `INDEX` · `CONSTRAINT` · `FOREIGN KEY` 줄은 뺀다) |
+| F6 | DB 꼴이 빠진 테이블 | `db/migration`의 `CREATE TABLE` 문마다 `ENGINE` · `CHARSET` · `COLLATE` · 테이블 `COMMENT`가 있고, 컬럼 정의 줄마다 `COMMENT`가 있다(`PRIMARY KEY` · `UNIQUE` · `KEY` · `INDEX` · `CONSTRAINT` · `FOREIGN KEY` 줄은 뺀다). `ALTER TABLE`의 컬럼 정의 절(`ADD [COLUMN]` · `MODIFY [COLUMN]` · `CHANGE [COLUMN]`)에도 `COMMENT`가 있다 |
 
 ### 4-2. 파일 배치
 
@@ -238,7 +238,7 @@ src/test/kotlin/
 | `api.md` · `spring-api.md`: enum은 `enumAsRef`로 이름 있는 스키마 | kit 예시 `ArticleResponse.status`가 인라인 enum이다 | 확인함(`contracts/openapi.json`) |
 | `api.md`: 목록 API는 상한 + `truncated` · `nextCursor` | `fullstack/apps/api` `GET /api/articles`가 전체를 맨 배열로 돌려준다 | 확인함 |
 | `db.md`: PK `{테이블}_id` · COMMENT · 콜레이션 명시 · 타임스탬프 버전 | 예시 마이그레이션이 넷 다 어긴다 | 확인함 |
-| `kotlin.md`: 「플래그가 없으면 `@field:`가 필요, 빼면 400 테스트 실패(2026-09-27 실측)」 · kit `ArticleDtos.kt` 주석 「빼면 검증이 조용히 사라진다」 | Kotlin 2.4.21 kit에서 플래그를 빼도 검증이 걸린다(400 테스트 통과) | 확인함(현상) · 추정(원인: Kotlin 2.4 기본값) |
+| `kotlin.md`: 「플래그가 없으면 `@field:`가 필요, 빼면 400 테스트 실패(2026-09-27 실측)」 · kit `ArticleDtos.kt` 주석 「빼면 검증이 조용히 사라진다」 | Kotlin 2.4.21 kit에서 플래그를 빼도 검증이 걸린다(400 테스트 통과) | 확인함(현상 · 원인: 컴파일러가 플래그를 redundant로 경고) |
 
 ## 8. 실제 환경 확인 계획
 
@@ -290,19 +290,20 @@ src/test/kotlin/
 | Q1 장치 더함 · Q2 글로만 · Q3 SQL 검사 + 예시 고침(PK 이름 글로만) · Q4 이름 규약 ArchUnit | 사용자(AI 추천 수용) |
 | 실제 환경: 전체 빌드는 PR CI로 확인, 로컬은 Docker 없는 검사만. 새로 받기 빌드 시간은 「미측정: PR CI 실행 시간으로 대신」 | 사용자(AI 추천 수용) |
 | 설계서 최종 승인 | 사용자 |
+| PR #42는 지휘 쪽 리뷰 🟡 5개를 고친 뒤 머지(AI 추천은 「머지 후 후속」) | 사용자 |
 
 ## 12. 결과 (2026-12-10)
 
 | 확인 | 결과 |
 |---|---|
-| 두 kit `./gradlew ktlintCheck test` | 초록, kit마다 83건 실패 0 |
-| 위반 픽스처 빨강 · 통과 픽스처 초록 | `ArchRulesTest` 39건 · `ConventionFilesTest` 22건 통과(위반 단언은 빈 대상 위반을 거르고 위반 자리 이름까지 본다) |
+| 두 kit `./gradlew ktlintCheck test` | 초록, kit마다 90건 실패 0 |
+| 위반 픽스처 빨강 · 통과 픽스처 초록 | `ArchRulesTest` 44건 · `ConventionFilesTest` 24건 통과(위반 단언은 빈 대상 위반을 거르고 위반 자리 이름까지 본다) |
 | 실제 파일 검사가 예시 수정 전에 빨강이었나 | F5 · F6: 예시 수정 전 커밋에서 빨강. F1: 이름 변경이 장치 커밋에 같이 들어가 따로 확인(`V1__`로 되돌리면 빨강) |
 | F4 H2 | `testRuntimeOnly("com.h2database:h2")`를 넣으면 빨강 |
 | 이미 막음 깨 보기 | 스냅샷(summary 한 글자) 빨강 · `KotlinRequiredSchemaConverter`(`@Component` 뗌) 빨강 · 어노테이션 대상 플래그(뺌) 초록(§7) |
 | enumAsRef | 속성 단위 `@Schema(enumAsRef = true)`로 `$ref` 생성 확인. 웹 생성 타입 재생성 후 `pnpm verify` 초록(114건) |
 | 새로 받기 빌드(임시 폴더 복사, Gradle 캐시 · Docker 이미지 있음) | `kotlin-spring` 26초 · `fullstack/apps/api` 26초 초록. 참고: main 기준 `kotlin-spring` 53초 |
-| 새 맥락 리뷰 | 1회차 🔴 2 · 🟡 5 · 확인 필요 1 → 실제 설정 오탐 · 터짐 5건을 짝 테스트 먼저 쓰고 고침. 2회차(수정분) 🔴 2(A2가 본문 `val` 주입 · `@Resource`를 놓친 퇴행, A10 `*Impl` 오탐) · 🟡 3 → 고침, 놓쳤던 경우는 위반 픽스처로 박음. 3회차(수정분) 🔴 0 · 🟡 2 → A2 생성자 · 본문 같은 타입 짝짓기 퇴행은 짝 테스트 먼저 쓰고 고침(생성자의 필드 SET + 어노테이션 값 대조), 백틱 안 `#`는 한계 |
+| 새 맥락 리뷰 | 1회차 🔴 2 · 🟡 5 · 확인 필요 1 → 실제 설정 오탐 · 터짐 5건을 짝 테스트 먼저 쓰고 고침. 2회차(수정분) 🔴 2(A2가 본문 `val` 주입 · `@Resource`를 놓친 퇴행, A10 `*Impl` 오탐) · 🟡 3 → 고침, 놓쳤던 경우는 위반 픽스처로 박음. 3회차(수정분) 🔴 0 · 🟡 2 → A2 생성자 · 본문 같은 타입 짝짓기 퇴행은 짝 테스트 먼저 쓰고 고침(생성자의 필드 SET + 어노테이션 값 대조), 백틱 안 `#`는 한계. 4회차(지휘 쪽 리뷰, 사용자가 「고친 뒤 머지」 선택) 🟡 5 → A4 컬렉션 원소 enum · A6 Kotlin 표준 시계/난수 · F2 `*-key`와 참거짓/숫자 값 · F6 `ALTER` 컬럼 정의 · CI 두 kit 같음 검사를 짝 테스트 먼저 쓰고 고침. 고치며 생긴 A4 맵 키 오탐도 짝 테스트로 막음 |
 
 ### 알려진 한계 (이번에 고치지 않음)
 
@@ -310,12 +311,12 @@ src/test/kotlin/
 |---|---|
 | A2 | `javax.inject.Inject`는 보지 않는다(jakarta 전제). setter 주입(`@set:Value`)은 보지 않는다. 본문에 값을 넣어 둔 `@Autowired val x: Dep? = null`이 같은 타입 · 같은 값의 생성자 파라미터와 함께 있으면 놓칠 수 있다(추정) |
 | A3 | 엔티티에 손으로 만든 `copy()`도 data class로 본다 |
-| A4 | `@get:Enumerated`(getter 쪽)는 못 알아본다. `@MappedSuperclass` · `@Embeddable`의 enum 필드는 보지 않는다. `@Converter(autoApply = true)`가 적용되는 필드도 위반으로 본다 |
+| A4 | `@get:Enumerated`(getter 쪽)는 못 알아본다. `@MappedSuperclass` · `@Embeddable`의 enum 필드는 보지 않는다. `@Converter(autoApply = true)`가 적용되는 필드도 위반으로 본다. `Map` 값이 `List<Enum>`처럼 한 번 더 감싼 꼴(JPA 미지원)도 `@Enumerated`를 요구한다 |
 | A6 | `OffsetDateTime.now` · `ZonedDateTime.now` · `LocalTime.now` · `System.currentTimeMillis`는 못 잡는다 |
-| A8 | `suspend` 핸들러는 바이트코드 반환이 `Object`라 위반으로 본다(kit에 coroutines 없음). `List<*>` 반환도 걸릴 수 있다(추정) |
+| A8 | `suspend` 핸들러는 바이트코드 반환이 `Object`라 위반으로 본다(kit에 coroutines 없음). 와일드카드 타입 인자(`ResponseEntity<*>`)는 걸리지 않는다(지휘 리뷰 확인) |
 | A10 | 이름 규약을 안 따르면 규칙이 비어 있다. `@Configuration` 클래스(메타로 붙는 `@SpringBootApplication` 메인 클래스 포함) 안의 유료 호출은 보지 않는다. `*PaidClient` · `*PaidGateway` 상위 타입을 구현한 클래스는 대상에서 빠진다 |
-| F2 | YAML을 줄 단위로 읽는다(여러 줄 값 · 앵커 못 봄). `${ENV:기본값}` 안의 리터럴 · `application.properties` · `hibernate.hbm2ddl.auto` · 카멜 표기 키는 못 잡는다 |
+| F2 | YAML을 줄 단위로 읽는다(여러 줄 값 · 앵커 못 봄). `${ENV:기본값}` 안의 리터럴 · `application.properties` · `hibernate.hbm2ddl.auto` · 카멜 표기 키는 못 잡는다. 숫자 · 참거짓으로만 된 실제 비밀값(숫자 PIN 등)은 놓친다 |
 | F3 | `server.servlet.context-path`를 쓰면 스펙 경로와 `.http` 경로가 어긋날 수 있다(미확인) |
 | F5 | `components.schemas`만 본다(쿼리 파라미터 인라인 enum 못 잡음) |
-| F6 | 컬럼 이름이 `comment`면 COMMENT 절이 없어도 놓친다. 스키마가 붙은 테이블 이름(`` `app`.`foo` ``)은 대상에서 빠진다. 백틱으로 감싼 이름 안의 따옴표 · `#`는 처리하지 않는다(`#` 줄 주석 자체는 처리한다). MySQL 실행 주석(`/*!80000 … */`)도 지워 그 안의 `COLLATE`를 못 본다. 공백 없는 `--`(`5--3`)도 주석으로 본다 |
+| F6 | 컬럼 이름이 `comment`면 COMMENT 절이 없어도 놓친다. 스키마가 붙은 테이블 이름(`` `app`.`foo` ``)은 대상에서 빠진다. 백틱으로 감싼 이름 안의 따옴표 · `#`는 처리하지 않는다(`#` 줄 주석 자체는 처리한다). MySQL 실행 주석(`/*!80000 … */`)도 지워 그 안의 `COLLATE`를 못 본다. 공백 없는 `--`(`5--3`)도 주석으로 본다. `ALTER TABLE ... ADD (a INT, b INT)` 괄호 묶음 추가는 건너뛴다(놓침) |
 | api-7 | 목록 API 상한은 글로만(D2). `fullstack/apps/api` `GET /api/articles`는 맨 배열 그대로 |
