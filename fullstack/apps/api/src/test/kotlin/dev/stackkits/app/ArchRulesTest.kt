@@ -55,6 +55,13 @@ class ArchRulesTest {
     fun `A2 Resource lateinit var 는 위반`() = assertViolates(ArchRules.noFieldInjection, "a2.badresource", "FooResourceUser")
 
     @Test
+    fun `A2 생성자 Value 옆 같은 타입 본문 Value 필드는 위반`() = assertViolates(ArchRules.noFieldInjection, "a2.badmixedvalue", "MixedValue.b")
+
+    @Test
+    fun `A2 생성자 Autowired 옆 같은 타입 본문 Autowired 필드는 위반`() =
+        assertViolates(ArchRules.noFieldInjection, "a2.badmixedautowired", "MixedAutowired.second")
+
+    @Test
     fun `A2 생성자 주입은 통과 — 생성자 val · var 속성의 Value 포함`() = assertPasses(ArchRules.noFieldInjection, "a2.good")
 
     @Test
