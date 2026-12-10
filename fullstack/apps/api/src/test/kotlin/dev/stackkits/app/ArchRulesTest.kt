@@ -87,10 +87,13 @@ class ArchRulesTest {
     fun `A4 ORDINAL 에 숫자 JdbcTypeCode 를 함께 단 필드는 위반`() = assertViolates(ArchRules.entityEnumsAreStoredByName, "a4.badjdbcordinal", "level")
 
     @Test
+    fun `A4 STRING 에 숫자 JdbcTypeCode 를 함께 단 필드도 위반`() = assertViolates(ArchRules.entityEnumsAreStoredByName, "a4.badjdbcstring", "grade")
+
+    @Test
     fun `A4 EnumType_ORDINAL 은 위반`() = assertViolates(ArchRules.entityEnumsAreStoredByName, "a4.badordinal", "status")
 
     @Test
-    fun `A4 EnumType_STRING(본문 · 생성자 속성 · 컬렉션 원소) · 맵 키 MapKeyEnumerated · Convert · JSON 컬럼 · Transient · enum 아닌 컬렉션은 통과`() =
+    fun `A4 STRING(본문 · 생성자 · 컬렉션 원소) · 맵 키 MapKeyEnumerated · Convert · JSON과 문자 JdbcTypeCode · Transient · 비enum 컬렉션은 통과`() =
         assertPasses(ArchRules.entityEnumsAreStoredByName, "a4.good")
 
     @Test

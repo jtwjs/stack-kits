@@ -59,4 +59,11 @@ class FooEntity(
     // JSON 컬럼은 Jackson 이 이름으로 쓴다 — Hibernate 는 Map 에 @Enumerated 를 달면 부팅 중에 던진다
     @JdbcTypeCode(SqlTypes.JSON)
     var levels: MutableMap<String, FooStatus> = mutableMapOf()
+
+    // 문자 계열 타입 코드는 이름을 저장한다
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    var code: FooStatus = FooStatus.ON
+
+    @JdbcTypeCode(SqlTypes.ENUM)
+    var mysqlEnum: FooStatus = FooStatus.ON
 }
