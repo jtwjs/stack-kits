@@ -4,6 +4,7 @@ import com.tngtech.archunit.base.DescribedPredicate
 import com.tngtech.archunit.core.domain.JavaClass
 import com.tngtech.archunit.core.domain.JavaEnumConstant
 import com.tngtech.archunit.core.domain.JavaField
+import com.tngtech.archunit.core.domain.JavaFieldAccess
 import com.tngtech.archunit.core.domain.JavaMethod
 import com.tngtech.archunit.core.domain.JavaMethodCall
 import com.tngtech.archunit.core.domain.JavaModifier
@@ -71,7 +72,7 @@ object ArchRules {
 
     // A2 필드 주입 금지 — 생성자 주입만(Spring 은 final 필드에도 주입하므로 val 도 본다).
     // -Xannotation-default-target=param-property 라 생성자 속성의 @Value 는 파라미터와 필드 둘 다에 붙는다:
-    // 같은 클래스 생성자에 같은 어노테이션 · 같은 타입 파라미터가 있으면 생성자 주입으로 보고 뺀다
+    // 생성자가 그 필드에 값을 넣고(SET), 같은 어노테이션 · 같은 타입 · 같은 어노테이션 값의 파라미터가 있으면 생성자 주입으로 보고 뺀다
     private val injectionAnnotations =
         listOf(
             "org.springframework.beans.factory.annotation.Autowired",
@@ -86,8 +87,20 @@ object ArchRules {
                 condition<JavaField>("not be injected into fields") { field, events ->
                     val injected =
                         injectionAnnotations.filter { field.isAnnotatedWith(it) }.filterNot { annotation ->
+                            val properties = field.getAnnotationOfType(annotation).properties
                             field.owner.constructors.any { ctor ->
-                                ctor.parameters.any { it.rawType == field.rawType && it.isAnnotatedWith(annotation) }
+                                val setsField =
+                                    ctor.fieldAccesses.any {
+                                        it.accessType == JavaFieldAccess.AccessType.SET &&
+                                            it.target.name == field.name &&
+                                            it.target.owner == field.owner
+                                    }
+                                setsField &&
+                                    ctor.parameters.any {
+                                        it.rawType == field.rawType &&
+                                            it.isAnnotatedWith(annotation) &&
+                                            it.getAnnotationOfType(annotation).properties == properties
+                                    }
                             }
                         }
                     if (injected.isNotEmpty()) {
