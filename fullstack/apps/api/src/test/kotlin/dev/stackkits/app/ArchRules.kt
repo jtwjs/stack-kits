@@ -1,0 +1,206 @@
+package dev.stackkits.app
+
+import com.tngtech.archunit.base.DescribedPredicate
+import com.tngtech.archunit.core.domain.JavaClass
+import com.tngtech.archunit.core.domain.JavaEnumConstant
+import com.tngtech.archunit.core.domain.JavaField
+import com.tngtech.archunit.core.domain.JavaMethod
+import com.tngtech.archunit.core.domain.JavaMethodCall
+import com.tngtech.archunit.lang.ArchCondition
+import com.tngtech.archunit.lang.ArchRule
+import com.tngtech.archunit.lang.ConditionEvents
+import com.tngtech.archunit.lang.SimpleConditionEvent
+import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes
+import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.fields
+import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods
+import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses
+import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noFields
+import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noMethods
+import com.tngtech.archunit.library.GeneralCodingRules
+import java.time.LocalDateTime
+
+// 하네스 백엔드 팩 규칙 중 기계로 판정되는 것. 규칙 정의는 여기 한곳 — ArchitectureTest 가 main 코드에 걸고, ArchRulesTest 가 픽스처로 실제로 잡는지 본다.
+// allowEmptyShould(true): 예시 도메인을 지워 대상이 0개여도 실패하지 않게. domainIsPure 만 예외(아래 주석).
+object ArchRules {
+    private const val ENTITY = "jakarta.persistence.Entity"
+    private const val REST_CONTROLLER = "org.springframework.web.bind.annotation.RestController"
+
+    // 컨트롤러는 리포지토리를 직접 쓰지 않는다
+    val controllersDoNotUseRepositories: ArchRule =
+        noClasses()
+            .that()
+            .haveSimpleNameEndingWith("Controller")
+            .should()
+            .dependOnClassesThat()
+            .haveSimpleNameEndingWith("Repository")
+            .allowEmptyShould(true)
+
+    // 서비스는 웹 계층에 의존하지 않는다
+    val servicesDoNotDependOnWeb: ArchRule =
+        noClasses()
+            .that()
+            .haveSimpleNameEndingWith("Service")
+            .should()
+            .dependOnClassesThat()
+            .resideInAPackage("org.springframework.web..")
+            .allowEmptyShould(true)
+
+    // allowEmptyShould 를 두지 않는다 — domain 클래스가 0개면 규칙이 깨져도 빨강이 날 자리가 없다(예시: article/domain)
+    // domain 패키지는 Spring · JPA 를 모른다 — 규칙 계산(decide)은 순수 함수로 남긴다
+    val domainIsPure: ArchRule =
+        noClasses()
+            .that()
+            .resideInAPackage("..domain..")
+            .should()
+            .dependOnClassesThat()
+            .resideInAnyPackage("org.springframework..", "jakarta.persistence..")
+
+    // A1 표준 출력 금지 — 로거를 쓴다(요청 ID 가 같이 찍힌다). Kotlin print/println 이 인라인되지 않는 경우까지 막는다
+    val noStandardStreams: ArchRule =
+        noClasses()
+            .should()
+            .accessField(System::class.java, "out")
+            .orShould()
+            .accessField(System::class.java, "err")
+            .orShould()
+            .callMethodWhere(
+                describe<JavaMethodCall>("call kotlin.io.ConsoleKt.print/println") {
+                    it.targetOwner.fullName == "kotlin.io.ConsoleKt" && it.name in setOf("print", "println")
+                },
+            ).allowEmptyShould(true)
+
+    // A2 필드 주입 금지 — 생성자 주입만
+    val noFieldInjection: ArchRule = GeneralCodingRules.NO_CLASSES_SHOULD_USE_FIELD_INJECTION.allowEmptyShould(true)
+
+    // A3 엔티티는 data class 가 아니다 — equals/hashCode 가 지연 로딩 · 저장 전 id 와 엉킨다. copy · component1 은 data class 의 바이트코드 흔적
+    val entitiesAreNotDataClasses: ArchRule =
+        classes()
+            .that()
+            .areAnnotatedWith(ENTITY)
+            .should(
+                condition<JavaClass>("not be data classes") { cls, events ->
+                    val marks = cls.methods.map { it.name }.filter { it == "copy" || it == "component1" }
+                    if (marks.isNotEmpty()) {
+                        events.add(SimpleConditionEvent.violated(cls, "${cls.fullName} 는 data class 다(${marks.joinToString()})"))
+                    }
+                },
+            ).allowEmptyShould(true)
+
+    // A4 엔티티의 enum 은 이름으로 저장 — ORDINAL(기본값)은 enum 순서가 바뀌면 기존 행이 조용히 틀어진다
+    val entityEnumsAreStoredByName: ArchRule =
+        fields()
+            .that()
+            .areDeclaredInClassesThat()
+            .areAnnotatedWith(ENTITY)
+            .and()
+            .areNotStatic()
+            .and(describe<JavaField>("have an enum type") { it.rawType.isEnum })
+            .should(
+                condition<JavaField>("be annotated with @Enumerated(EnumType.STRING)") { field, events ->
+                    val value =
+                        field
+                            .tryGetAnnotationOfType("jakarta.persistence.Enumerated")
+                            .flatMap { it.get("value") }
+                            .orElse(null)
+                    if ((value as? JavaEnumConstant)?.name() != "STRING") {
+                        events.add(SimpleConditionEvent.violated(field, "${field.fullName} 에 @Enumerated(EnumType.STRING) 이 없다"))
+                    }
+                },
+            ).allowEmptyShould(true)
+
+    // A5 시각은 시간대 있는 타입(Instant) — LocalDateTime 은 서버 · DB 시간대에 따라 값이 달라진다
+    val noLocalDateTime: ArchRule = noFields().should().haveRawType(LocalDateTime::class.java).allowEmptyShould(true)
+
+    // A6 domain 은 현재 시각 · 난수 ID 를 직접 읽지 않는다 — 인자로 받아야 decide 가 순수하고 테스트가 고정된다
+    val domainDoesNotReadClockOrRandom: ArchRule =
+        noClasses()
+            .that()
+            .resideInAPackage("..domain..")
+            .should()
+            .callMethodWhere(
+                describe<JavaMethodCall>("read the current time or a random id") {
+                    val owner = it.targetOwner.fullName
+                    when {
+                        owner in setOf("java.time.Instant", "java.time.LocalDateTime", "java.time.LocalDate") -> it.name == "now"
+                        owner == "java.time.Clock" -> it.name.startsWith("system")
+                        owner == "java.util.UUID" -> it.name == "randomUUID"
+                        else -> false
+                    }
+                },
+            ).allowEmptyShould(true)
+
+    // A7 private @Transactional 은 프록시가 못 가로채 트랜잭션이 조용히 빠진다
+    val transactionalIsNotPrivate: ArchRule =
+        noMethods()
+            .that()
+            .areAnnotatedWith("org.springframework.transaction.annotation.Transactional")
+            .should()
+            .bePrivate()
+            .allowEmptyShould(true)
+
+    // A8 컨트롤러는 엔티티 · Map · Any 를 응답으로 내보내지 않는다(타입 인자 안까지) — 계약이 엔티티 · 무형 객체에 묶인다
+    val controllersDoNotExposeEntitiesOrMaps: ArchRule =
+        methods()
+            .that()
+            .areDeclaredInClassesThat()
+            .areAnnotatedWith(REST_CONTROLLER)
+            .and()
+            .arePublic()
+            .should(
+                condition<JavaMethod>("not return entities, Map or Any") { method, events ->
+                    val bad =
+                        method.returnType.allInvolvedRawTypes.filter {
+                            it.isAnnotatedWith(ENTITY) || it.isAssignableTo(Map::class.java) || it.fullName == "java.lang.Object"
+                        }
+                    if (bad.isNotEmpty()) {
+                        events.add(
+                            SimpleConditionEvent.violated(
+                                method,
+                                "${method.fullName} 이 ${bad.joinToString { it.simpleName }} 를 돌려준다 — 응답 DTO 로 감싼다",
+                            ),
+                        )
+                    }
+                },
+            ).allowEmptyShould(true)
+
+    // A9 엔드포인트마다 @Operation(summary) — 계약 문서가 비지 않게
+    val endpointsHaveOperation: ArchRule =
+        methods()
+            .that()
+            .areDeclaredInClassesThat()
+            .areAnnotatedWith(REST_CONTROLLER)
+            .and()
+            .areMetaAnnotatedWith("org.springframework.web.bind.annotation.RequestMapping")
+            .should()
+            .beAnnotatedWith("io.swagger.v3.oas.annotations.Operation")
+            .allowEmptyShould(true)
+
+    // A10 돈이 나가는 호출은 입구 하나 — *PaidClient 는 *PaidGateway 만 쓴다(한도 · 멱등 · 기록을 한곳에서). 이름을 맞춰야 규칙이 잡는다
+    val paidClientsOnlyThroughGateway: ArchRule =
+        noClasses()
+            .that()
+            .haveSimpleNameNotEndingWith("PaidGateway")
+            .should()
+            .dependOnClassesThat()
+            .haveSimpleNameEndingWith("PaidClient")
+            .allowEmptyShould(true)
+}
+
+private fun <T> describe(
+    description: String,
+    test: (T) -> Boolean,
+): DescribedPredicate<T> =
+    object : DescribedPredicate<T>(description) {
+        override fun test(input: T): Boolean = test(input)
+    }
+
+private fun <T> condition(
+    description: String,
+    check: (T, ConditionEvents) -> Unit,
+): ArchCondition<T> =
+    object : ArchCondition<T>(description) {
+        override fun check(
+            item: T,
+            events: ConditionEvents,
+        ) = check(item, events)
+    }
