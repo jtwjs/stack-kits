@@ -214,9 +214,8 @@
             "description" : "제목"
           },
           "status" : {
-            "type" : "string",
-            "description" : "상태",
-            "enum" : [ "DRAFT", "PUBLISHED" ]
+            "$ref" : "#/components/schemas/ArticleStatus",
+            "description" : "상태"
           },
           "publishedAt" : {
             "type" : [ "string", "null" ],
@@ -225,6 +224,10 @@
           }
         },
         "required" : [ "id", "status", "title" ]
+      },
+      "ArticleStatus" : {
+        "type" : "string",
+        "enum" : [ "DRAFT", "PUBLISHED" ]
       }
     }
   }
