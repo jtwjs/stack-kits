@@ -87,17 +87,16 @@ export interface components {
             id: number;
             /** @description 제목 */
             title: string;
-            /**
-             * @description 상태
-             * @enum {string}
-             */
-            status: "DRAFT" | "PUBLISHED";
+            /** @description 상태 */
+            status: components["schemas"]["ArticleStatus"];
             /**
              * Format: date-time
              * @description 발행 시각. 미발행이면 null
              */
             publishedAt?: string | null;
         };
+        /** @enum {string} */
+        ArticleStatus: "DRAFT" | "PUBLISHED";
     };
     responses: never;
     parameters: never;

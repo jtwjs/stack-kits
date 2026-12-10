@@ -17,6 +17,13 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: "21" }
       - uses: gradle/actions/setup-gradle@v4
+      - name: same guards as fullstack/apps/api # 두 백엔드 kit 의 장치 · 픽스처는 바이트 단위로 같다
+        working-directory: .
+        run: |
+          diff -r kotlin-spring/src/test/kotlin/archfixtures fullstack/apps/api/src/test/kotlin/archfixtures
+          for f in ArchRules ArchitectureTest ArchRulesTest ConventionFiles ConventionFilesTest; do
+            cmp "kotlin-spring/src/test/kotlin/dev/stackkits/app/$f.kt" "fullstack/apps/api/src/test/kotlin/dev/stackkits/app/$f.kt"
+          done
       - name: format
         run: ./gradlew ktlintCheck
       - name: test # Testcontainers(MySQL) · 계약 스냅샷(contracts/openapi.json) 포함
