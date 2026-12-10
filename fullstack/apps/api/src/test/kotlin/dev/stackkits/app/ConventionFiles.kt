@@ -28,8 +28,8 @@ object ConventionFiles {
     private val yamlEntry = Regex("""^\s*(?:-\s+)?([\w.\-]+)\s*:\s*(.*)$""")
     private val secretKey = Regex("""(password|secret|token|(api|private|signing|secret|access|client)[-_]?key)$""")
 
-    // 참거짓 · 숫자 · 리소스 위치(classpath: · file: · optional:)는 비밀값 자체가 아니다(keep-secret: true · private-key: classpath:server.key)
-    private val plainValue = Regex("""^(true|false|-?\d+(\.\d+)?|(classpath|file|optional):.*)$""", RegexOption.IGNORE_CASE)
+    // 참거짓 · 숫자 · 리소스 위치(classpath: · file:)는 비밀값 자체가 아니다(keep-secret: true · private-key: classpath:server.key)
+    private val plainValue = Regex("""^(true|false|-?\d+(\.\d+)?|(classpath|file):.*)$""", RegexOption.IGNORE_CASE)
     private val envRef = Regex("""^\$\{.+}$""")
 
     fun configViolations(resourcesDir: Path): List<String> {

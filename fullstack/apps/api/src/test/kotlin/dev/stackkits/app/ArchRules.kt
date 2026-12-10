@@ -20,6 +20,7 @@ import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods
 import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses
 import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noFields
 import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noMethods
+import org.hibernate.type.SqlTypes
 import java.time.LocalDateTime
 
 // 하네스 백엔드 팩 규칙 중 기계로 판정되는 것. 규칙 정의는 여기 한곳 — ArchitectureTest 가 main 코드에 걸고, ArchRulesTest 가 픽스처로 실제로 잡는지 본다.
@@ -138,9 +139,14 @@ object ArchRules {
             .areNotStatic()
             .and()
             .areNotAnnotatedWith("jakarta.persistence.Convert") // 변환기가 저장 꼴을 정한다
-            .and()
-            .areNotAnnotatedWith("org.hibernate.annotations.JdbcTypeCode") // JSON 등 — 여기에 @Enumerated 를 달면 Hibernate 가 부팅에 실패한다
-            .and()
+            // @JdbcTypeCode(JSON · SQLXML) 은 문서로 통째 저장 — 여기에 @Enumerated 를 달면 Hibernate 가 부팅에 실패한다.
+            // 숫자 코드(SMALLINT · TINYINT …)는 순서 번호 저장이라 다른 필드와 똑같이 본다
+            .and(
+                describe<JavaField>("are not stored as JSON/XML documents") { f ->
+                    val code = f.tryGetAnnotationOfType("org.hibernate.annotations.JdbcTypeCode").flatMap { it.get("value") }.orElse(null)
+                    code !in setOf(SqlTypes.JSON, SqlTypes.SQLXML)
+                },
+            ).and()
             .areNotAnnotatedWith("org.hibernate.annotations.Type")
             .and()
             .areNotAnnotatedWith("jakarta.persistence.Transient") // 저장하지 않는다
