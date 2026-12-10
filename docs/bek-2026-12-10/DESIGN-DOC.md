@@ -277,4 +277,5 @@ src/test/kotlin/
 |---|---|
 | nextjs FSD는 옮기지 않음 · 메이저 버전 올림 보류 | 사용자(AI 추천 수용) |
 | 설계서 위치 `docs/bek-2026-12-10/` · 테스트 파일 배치(4-2) · 픽스처 패키지 `archfixtures` | 트랙 |
-| Q1 ~ Q5 | 대기 |
+| Q5: 소유 경로 예외 허용 — `fullstack/README.md` V1 체크리스트 줄, Q1이 ①이면 `fullstack/apps/web/src/shared/api/generated.ts` 재생성분까지(지금 stack-kits에 다른 트랙 없음) | 지휘 |
+| Q1 ~ Q4 | 대기 (사용자) |
