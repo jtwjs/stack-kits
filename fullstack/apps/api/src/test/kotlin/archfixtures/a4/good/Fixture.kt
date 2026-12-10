@@ -1,11 +1,21 @@
 package archfixtures.a4.good
 
+import jakarta.persistence.AttributeConverter
+import jakarta.persistence.Convert
 import jakarta.persistence.Entity
 import jakarta.persistence.EnumType
 import jakarta.persistence.Enumerated
 import jakarta.persistence.Id
+import jakarta.persistence.Transient
 
 enum class FooStatus { ON, OFF }
+
+// 코드 값으로 저장하는 변환기 — 이름 저장과 같은 목적이라 위반이 아니다
+class FooStatusConverter : AttributeConverter<FooStatus, String> {
+    override fun convertToDatabaseColumn(attribute: FooStatus): String = attribute.name.take(1)
+
+    override fun convertToEntityAttribute(dbData: String): FooStatus = FooStatus.entries.first { it.name.startsWith(dbData) }
+}
 
 // 본문 속성 · 생성자 속성 둘 다 — 실제 엔티티는 둘 중 어디에나 enum 을 둔다
 @Entity
@@ -16,4 +26,11 @@ class FooEntity(
 ) {
     @Enumerated(EnumType.STRING)
     var status: FooStatus = FooStatus.ON
+
+    @Convert(converter = FooStatusConverter::class)
+    var coded: FooStatus = FooStatus.ON
+
+    // 저장하지 않는 필드
+    @Transient
+    var cached: FooStatus? = null
 }

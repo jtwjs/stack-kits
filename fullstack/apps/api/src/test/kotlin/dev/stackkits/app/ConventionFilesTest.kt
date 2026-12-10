@@ -139,6 +139,16 @@ class ConventionFilesTest {
 
             assertEquals(emptyList(), ConventionFiles.httpCoverageViolations(spec, httpDir))
         }
+
+        @Test
+        fun `엔드포인트가 0개면 http 폴더가 없어도 통과 — 예시 도메인을 지우고 git rm 으로 폴더까지 사라진 경우`(
+            @TempDir dir: Path,
+        ) {
+            val spec = dir.resolve("openapi.json")
+            spec.writeText("""{"openapi":"3.1.0","paths":{}}""")
+
+            assertEquals(emptyList(), ConventionFiles.httpCoverageViolations(spec, dir.resolve("http")))
+        }
     }
 
     @Nested
@@ -213,6 +223,43 @@ class ConventionFilesTest {
                 CONSTRAINT fk_foo_bar FOREIGN KEY (foo_id) REFERENCES bar (bar_id)
             ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '푸. 괄호(와 쉼표, 가 든 설명)';
             """.trimIndent()
+
+        @Test
+        fun `SQL 주석 · 백슬래시 이스케이프 따옴표 · 따옴표 안의 -- 가 있어도 정상 마이그레이션은 통과`(
+            @TempDir dir: Path,
+        ) {
+            // 경우마다 파일을 따로 둔다 — 한 파일에 섞으면 짝이 안 맞는 따옴표 둘이 서로 상쇄돼 우연히 통과한다
+            val idLine = "foo_id BIGINT NOT NULL AUTO_INCREMENT COMMENT '푸 ID',"
+            val cases =
+                mapOf(
+                    "line_comment_in_body" to "-- don't reorder: 본문 안 줄 주석\n    $idLine",
+                    "block_comment_in_body" to "/* block 'comment', with comma */\n    $idLine",
+                    "escaped_quote" to "foo_id BIGINT NOT NULL AUTO_INCREMENT COMMENT 'it\\'s the id',",
+                    "dashes_inside_quotes" to "foo_id BIGINT NOT NULL AUTO_INCREMENT COMMENT '범위 -- 끝(don)',",
+                )
+            val results =
+                cases.map { (name, column) ->
+                    val caseDir = Files.createDirectory(dir.resolve(name))
+                    caseDir.resolve("V20261210120000__$name.sql").writeText(
+                        "-- foo's table: 테이블 앞 주석\nCREATE TABLE foo (\n    $column\n    PRIMARY KEY (foo_id)\n" +
+                            ") ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '푸';\n",
+                    )
+                    name to runCatching { ConventionFiles.tableShapeViolations(caseDir) }.getOrElse { listOf("예외: $it") }
+                }
+
+            assertEquals(cases.keys.associateWith { emptyList<String>() }, results.toMap())
+        }
+
+        @Test
+        fun `주석 처리된 CREATE TABLE 은 검사 대상이 아니다`(
+            @TempDir dir: Path,
+        ) {
+            dir.resolve("V20261210120000__commented_out.sql").writeText(
+                "-- CREATE TABLE old (x INT);\n/* CREATE TABLE older (y INT); */\n$good\n",
+            )
+
+            assertEquals(emptyList(), ConventionFiles.tableShapeViolations(dir))
+        }
 
         @Test
         fun `넷 다 있고 키 · 제약 줄에는 COMMENT 가 없어도 통과 — ALTER 문은 대상 밖`(

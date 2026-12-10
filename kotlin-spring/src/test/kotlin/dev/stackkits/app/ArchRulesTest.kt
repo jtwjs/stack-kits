@@ -46,7 +46,7 @@ class ArchRulesTest {
     fun `A2 Autowired lateinit var 필드 주입은 위반`() = assertViolates(ArchRules.noFieldInjection, "a2.bad", "FooUser")
 
     @Test
-    fun `A2 생성자 주입은 통과`() = assertPasses(ArchRules.noFieldInjection, "a2.good")
+    fun `A2 생성자 주입은 통과 — 생성자 파라미터의 Value 포함`() = assertPasses(ArchRules.noFieldInjection, "a2.good")
 
     @Test
     fun `A3 엔티티 data class 는 위반`() = assertViolates(ArchRules.entitiesAreNotDataClasses, "a3.bad", "FooEntity")
@@ -61,7 +61,7 @@ class ArchRulesTest {
     fun `A4 EnumType_ORDINAL 은 위반`() = assertViolates(ArchRules.entityEnumsAreStoredByName, "a4.badordinal", "status")
 
     @Test
-    fun `A4 본문 · 생성자 속성의 EnumType_STRING 은 통과`() = assertPasses(ArchRules.entityEnumsAreStoredByName, "a4.good")
+    fun `A4 EnumType_STRING(본문 · 생성자 속성) · Convert · Transient 는 통과`() = assertPasses(ArchRules.entityEnumsAreStoredByName, "a4.good")
 
     @Test
     fun `A5 LocalDateTime 필드는 위반`() = assertViolates(ArchRules.noLocalDateTime, "a5.bad", "createdAt")
@@ -109,7 +109,7 @@ class ArchRulesTest {
     fun `A10 게이트웨이를 건너뛰고 유료 클라이언트를 쓰면 위반`() = assertViolates(ArchRules.paidClientsOnlyThroughGateway, "a10.bad", "FooService")
 
     @Test
-    fun `A10 게이트웨이만 유료 클라이언트를 쓰면 통과`() = assertPasses(ArchRules.paidClientsOnlyThroughGateway, "a10.good")
+    fun `A10 게이트웨이 · 설정 빈 · 구현 클래스 · 게이트웨이 안 익명 객체는 통과`() = assertPasses(ArchRules.paidClientsOnlyThroughGateway, "a10.good")
 }
 
 private fun importFixture(pkg: String) =
