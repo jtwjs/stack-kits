@@ -139,14 +139,7 @@ object ArchRules {
             .areNotStatic()
             .and()
             .areNotAnnotatedWith("jakarta.persistence.Convert") // 변환기가 저장 꼴을 정한다
-            // @JdbcTypeCode(JSON · SQLXML) 은 문서로 통째 저장 — 여기에 @Enumerated 를 달면 Hibernate 가 부팅에 실패한다.
-            // 숫자 코드(SMALLINT · TINYINT …)는 순서 번호 저장이라 다른 필드와 똑같이 본다
-            .and(
-                describe<JavaField>("are not stored as JSON/XML documents") { f ->
-                    val code = f.tryGetAnnotationOfType("org.hibernate.annotations.JdbcTypeCode").flatMap { it.get("value") }.orElse(null)
-                    code !in setOf(SqlTypes.JSON, SqlTypes.SQLXML)
-                },
-            ).and()
+            .and()
             .areNotAnnotatedWith("org.hibernate.annotations.Type")
             .and()
             .areNotAnnotatedWith("jakarta.persistence.Transient") // 저장하지 않는다
@@ -156,6 +149,19 @@ object ArchRules {
             .and(describe<JavaField>("have an enum type or enum elements") { f -> f.type.hasEnum() })
             .should(
                 condition<JavaField>("store enums by name") { field, events ->
+                    // @JdbcTypeCode 가 있으면 저장 꼴을 그 값이 정한다(Hibernate 7 에서 @Enumerated 보다 이긴다) — 값으로만 판정
+                    val jdbcTypeCode = field.tryGetAnnotationOfType(JDBC_TYPE_CODE).flatMap { it.get("value") }.orElse(null)
+                    if (field.isAnnotatedWith(JDBC_TYPE_CODE)) {
+                        if (jdbcTypeCode !in jdbcTypeCodesStoringByName) {
+                            events.add(
+                                SimpleConditionEvent.violated(
+                                    field,
+                                    "${field.fullName} 의 @JdbcTypeCode 는 이름으로 저장하지 않는다 — 떼거나 문자 계열 코드를 쓴다",
+                                ),
+                            )
+                        }
+                        return@condition
+                    }
                     // Map 은 키(@MapKeyEnumerated)와 값(@Enumerated)을 따로 본다. 나머지는 @Enumerated
                     val args = (field.type as? JavaParameterizedType)?.actualTypeArguments
                     val isMap = field.rawType.isAssignableTo(Map::class.java) && args?.size == 2
@@ -174,6 +180,22 @@ object ArchRules {
                     }
                 },
             ).allowEmptyShould(true)
+
+    private const val JDBC_TYPE_CODE = "org.hibernate.annotations.JdbcTypeCode"
+
+    // 이름(문자)이나 문서로 저장하는 코드. JSON · SQLXML 은 통째 저장이라 여기에 @Enumerated 를 달면 Hibernate 가 부팅에 실패한다(Map)
+    private val jdbcTypeCodesStoringByName =
+        setOf(
+            SqlTypes.JSON,
+            SqlTypes.SQLXML,
+            SqlTypes.VARCHAR,
+            SqlTypes.CHAR,
+            SqlTypes.NVARCHAR,
+            SqlTypes.NCHAR,
+            SqlTypes.LONGVARCHAR,
+            SqlTypes.LONGNVARCHAR,
+            SqlTypes.ENUM,
+        )
 
     // A5 시각은 시간대 있는 타입(Instant) — LocalDateTime 은 서버 · DB 시간대에 따라 값이 달라진다
     val noLocalDateTime: ArchRule = noFields().should().haveRawType(LocalDateTime::class.java).allowEmptyShould(true)
