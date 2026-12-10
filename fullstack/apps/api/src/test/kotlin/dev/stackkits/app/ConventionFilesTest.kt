@@ -66,7 +66,8 @@ class ConventionFilesTest {
             )
             dir.resolve("application-prod.yaml").writeText(
                 "jwt-secret: abc\nexternal:\n  api-key: k-123\n  token: t-1\n" +
-                    "jwt:\n  signing-key: s-1\n  private-key: p-1\noauth:\n  client_key: c-1\n  access-key: a-1\n",
+                    "jwt:\n  signing-key: s-1\n  private-key: p-1\noauth:\n  client_key: c-1\n  access-key: a-1\n" +
+                    "inline:\n  secret-key: |\n    -----BEGIN PRIVATE KEY-----\n",
             )
 
             val violations = ConventionFiles.configViolations(dir)
@@ -81,6 +82,7 @@ class ConventionFilesTest {
                 "private-key",
                 "client_key",
                 "access-key",
+                "secret-key",
             ).forEach { key ->
                 assertTrue(violations.any { it.contains(key) }, "$key 를 못 잡았다: $violations")
             }
@@ -88,7 +90,7 @@ class ConventionFilesTest {
         }
 
         @Test
-        fun `환경 변수 참조 · validate · none · 비밀값 아닌 키 · 참거짓과 숫자 값 · application 아닌 파일은 통과`(
+        fun `환경 변수 참조 · validate · none · 비밀값 아닌 키 · 참거짓과 숫자 값 · 키 파일 위치 · application 아닌 파일은 통과`(
             @TempDir dir: Path,
         ) {
             dir.resolve("application.yml").writeText(
@@ -99,6 +101,15 @@ class ConventionFilesTest {
                   jpa:
                     hibernate:
                       ddl-auto: validate
+                  ssl:
+                    bundle:
+                      pem:
+                        web:
+                          keystore:
+                            private-key: file:/etc/ssl/server.key
+                        alt:
+                          keystore:
+                            private-key: optional:classpath:alt.key
                 session:
                   token-ttl: 30m
                   keep-secret: true
@@ -106,6 +117,9 @@ class ConventionFilesTest {
                   refresh-token: 3600
                 db:
                   primary-key: article_id
+                server:
+                  ssl:
+                    certificate-private-key: classpath:server.key
                 """.trimIndent(),
             )
             dir.resolve("application-test.yml").writeText("spring:\n  jpa:\n    hibernate:\n      ddl-auto: none\n")

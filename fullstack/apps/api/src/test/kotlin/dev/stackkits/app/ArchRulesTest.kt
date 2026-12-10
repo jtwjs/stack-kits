@@ -84,7 +84,7 @@ class ArchRulesTest {
     fun `A4 EnumType_ORDINAL 은 위반`() = assertViolates(ArchRules.entityEnumsAreStoredByName, "a4.badordinal", "status")
 
     @Test
-    fun `A4 EnumType_STRING(본문 · 생성자 속성 · 컬렉션 원소) · 맵 키 MapKeyEnumerated · Convert · Transient · enum 아닌 컬렉션은 통과`() =
+    fun `A4 EnumType_STRING(본문 · 생성자 속성 · 컬렉션 원소) · 맵 키 MapKeyEnumerated · Convert · JSON 컬럼 · Transient · enum 아닌 컬렉션은 통과`() =
         assertPasses(ArchRules.entityEnumsAreStoredByName, "a4.good")
 
     @Test
@@ -106,6 +106,14 @@ class ArchRulesTest {
     @Test
     fun `A6 domain 에서 kotlin_uuid Uuid_random 은 위반`() =
         assertViolates(ArchRules.domainDoesNotReadClockOrRandom, "a6.badkotlinuuid", "random")
+
+    @Test
+    fun `A6 domain 에서 kotlin_uuid Uuid_generateV4 는 위반`() =
+        assertViolates(ArchRules.domainDoesNotReadClockOrRandom, "a6.badkotlinuuidv4", "generateV4")
+
+    @Test
+    fun `A6 domain 에서 kotlin_uuid Uuid_generateV7 은 위반`() =
+        assertViolates(ArchRules.domainDoesNotReadClockOrRandom, "a6.badkotlinuuidv7", "generateV7")
 
     @Test
     fun `A6 domain 에서 kotlin_random Random 은 위반`() =

@@ -9,6 +9,8 @@ import jakarta.persistence.Enumerated
 import jakarta.persistence.Id
 import jakarta.persistence.MapKeyEnumerated
 import jakarta.persistence.Transient
+import org.hibernate.annotations.JdbcTypeCode
+import org.hibernate.type.SqlTypes
 
 enum class FooStatus { ON, OFF }
 
@@ -53,4 +55,8 @@ class FooEntity(
     @ElementCollection
     @MapKeyEnumerated(EnumType.STRING)
     var labels: MutableMap<FooStatus, String> = mutableMapOf()
+
+    // JSON 컬럼은 Jackson 이 이름으로 쓴다 — Hibernate 는 Map 에 @Enumerated 를 달면 부팅 중에 던진다
+    @JdbcTypeCode(SqlTypes.JSON)
+    var levels: MutableMap<String, FooStatus> = mutableMapOf()
 }
