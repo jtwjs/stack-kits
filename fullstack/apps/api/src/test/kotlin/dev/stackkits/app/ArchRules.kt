@@ -8,6 +8,8 @@ import com.tngtech.archunit.core.domain.JavaFieldAccess
 import com.tngtech.archunit.core.domain.JavaMethod
 import com.tngtech.archunit.core.domain.JavaMethodCall
 import com.tngtech.archunit.core.domain.JavaModifier
+import com.tngtech.archunit.core.domain.JavaParameterizedType
+import com.tngtech.archunit.core.domain.JavaType
 import com.tngtech.archunit.lang.ArchCondition
 import com.tngtech.archunit.lang.ArchRule
 import com.tngtech.archunit.lang.ConditionEvents
@@ -141,16 +143,24 @@ object ArchRules {
             .and()
             .doNotHaveModifier(JavaModifier.TRANSIENT) // @kotlin.jvm.Transient 도 저장하지 않는다
             // 컬렉션(@ElementCollection)의 원소 enum 도 기본은 ORDINAL 이라 타입 인자까지 본다
-            .and(describe<JavaField>("have an enum type or enum elements") { f -> f.type.allInvolvedRawTypes.any { it.isEnum } })
+            .and(describe<JavaField>("have an enum type or enum elements") { f -> f.type.hasEnum() })
             .should(
-                condition<JavaField>("be annotated with @Enumerated(EnumType.STRING)") { field, events ->
-                    val value =
-                        field
-                            .tryGetAnnotationOfType("jakarta.persistence.Enumerated")
-                            .flatMap { it.get("value") }
-                            .orElse(null)
-                    if ((value as? JavaEnumConstant)?.name() != "STRING") {
-                        events.add(SimpleConditionEvent.violated(field, "${field.fullName} 에 @Enumerated(EnumType.STRING) 이 없다"))
+                condition<JavaField>("store enums by name") { field, events ->
+                    // Map 은 키(@MapKeyEnumerated)와 값(@Enumerated)을 따로 본다. 나머지는 @Enumerated
+                    val args = (field.type as? JavaParameterizedType)?.actualTypeArguments
+                    val isMap = field.rawType.isAssignableTo(Map::class.java) && args?.size == 2
+                    val required =
+                        if (isMap) {
+                            listOfNotNull(
+                                "jakarta.persistence.MapKeyEnumerated".takeIf { args[0].hasEnum() },
+                                "jakarta.persistence.Enumerated".takeIf { args[1].hasEnum() },
+                            )
+                        } else {
+                            listOf("jakarta.persistence.Enumerated")
+                        }
+                    required.filterNot { field.storesByName(it) }.forEach { annotation ->
+                        val name = annotation.substringAfterLast('.')
+                        events.add(SimpleConditionEvent.violated(field, "${field.fullName} 에 @$name(EnumType.STRING) 이 없다"))
                     }
                 },
             ).allowEmptyShould(true)
@@ -251,6 +261,14 @@ object ArchRules {
             .dependOnClassesThat()
             .haveSimpleNameEndingWith("PaidClient")
             .allowEmptyShould(true)
+}
+
+private fun JavaType.hasEnum() = allInvolvedRawTypes.any { it.isEnum }
+
+// @Enumerated · @MapKeyEnumerated 의 값이 STRING 인가(값이 없으면 기본 ORDINAL)
+private fun JavaField.storesByName(annotation: String): Boolean {
+    val value = tryGetAnnotationOfType(annotation).flatMap { it.get("value") }.orElse(null)
+    return (value as? JavaEnumConstant)?.name() == "STRING"
 }
 
 private fun <T> describe(
