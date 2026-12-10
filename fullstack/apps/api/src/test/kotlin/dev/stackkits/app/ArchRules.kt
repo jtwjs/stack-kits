@@ -56,7 +56,9 @@ object ArchRules {
             .dependOnClassesThat()
             .resideInAnyPackage("org.springframework..", "jakarta.persistence..")
 
-    // A1 표준 출력 금지 — 로거를 쓴다(요청 ID 가 같이 찍힌다). Kotlin print/println 이 인라인되지 않는 경우까지 막는다
+    // A1 표준 출력 금지 — 로거를 쓴다(요청 ID 가 같이 찍힌다).
+    // Kotlin print/println 은 인라인 함수라 바이트코드에서 System.out 접근으로 남는다 — 위 두 줄이 잡는다.
+    // ConsoleKt 호출 분기는 인라인되지 않는 경우(다른 컴파일러 · 함수 참조 등)를 위한 예비다
     val noStandardStreams: ArchRule =
         noClasses()
             .should()
@@ -138,7 +140,8 @@ object ArchRules {
             .areNotAnnotatedWith("jakarta.persistence.Transient") // 저장하지 않는다
             .and()
             .doNotHaveModifier(JavaModifier.TRANSIENT) // @kotlin.jvm.Transient 도 저장하지 않는다
-            .and(describe<JavaField>("have an enum type") { it.rawType.isEnum })
+            // 컬렉션(@ElementCollection)의 원소 enum 도 기본은 ORDINAL 이라 타입 인자까지 본다
+            .and(describe<JavaField>("have an enum type or enum elements") { f -> f.type.allInvolvedRawTypes.any { it.isEnum } })
             .should(
                 condition<JavaField>("be annotated with @Enumerated(EnumType.STRING)") { field, events ->
                     val value =
@@ -166,8 +169,18 @@ object ArchRules {
                     val owner = it.targetOwner.fullName
                     when {
                         owner in setOf("java.time.Instant", "java.time.LocalDateTime", "java.time.LocalDate") -> it.name == "now"
+
                         owner == "java.time.Clock" -> it.name.startsWith("system")
+
                         owner == "java.util.UUID" -> it.name == "randomUUID"
+
+                        owner == "kotlin.time.Clock${'$'}System" -> it.name == "now"
+
+                        owner == "kotlin.uuid.Uuid${'$'}Companion" -> it.name == "random"
+
+                        owner == "kotlin.random.Random${'$'}Default" -> true
+
+                        // Random.nextInt · nextLong · nextDouble …
                         else -> false
                     }
                 },

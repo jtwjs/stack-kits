@@ -26,7 +26,8 @@ object ConventionFiles {
 
     // F2 설정 파일에 비밀값 리터럴 금지 · ddl-auto 는 validate/none — 스키마 변경은 마이그레이션으로만
     private val yamlEntry = Regex("""^\s*(?:-\s+)?([\w.\-]+)\s*:\s*(.*)$""")
-    private val secretKey = Regex("""(password|secret|token|api-key)$""")
+    private val secretKey = Regex("""(password|secret|token|(api|private|signing|secret|access|client)[-_]?key)$""")
+    private val plainValue = Regex("""^(true|false|-?\d+(\.\d+)?)$""", RegexOption.IGNORE_CASE) // 참거짓 · 숫자는 비밀값이 아니다(keep-secret: true)
     private val envRef = Regex("""^\$\{.+}$""")
 
     fun configViolations(resourcesDir: Path): List<String> {
@@ -45,7 +46,7 @@ object ConventionFiles {
                         null
                     }
 
-                    secretKey.containsMatchIn(key) && !envRef.matches(value) -> {
+                    secretKey.containsMatchIn(key) && !envRef.matches(value) && !plainValue.matches(value) -> {
                         "${file.name}: $rawKey 는 환경 변수 참조(\${...})만 쓴다"
                     }
 
@@ -124,7 +125,8 @@ object ConventionFiles {
             else -> false
         }
 
-    // F6 CREATE TABLE 마다 ENGINE · CHARSET · COLLATE · 테이블 COMMENT, 컬럼마다 COMMENT — 콜레이션이 섞이면 조인이 깨진다
+    // F6 CREATE TABLE 마다 ENGINE · CHARSET · COLLATE · 테이블 COMMENT, 컬럼마다 COMMENT — 콜레이션이 섞이면 조인이 깨진다.
+    // ALTER TABLE 의 컬럼 정의 절(ADD [COLUMN] · MODIFY [COLUMN] · CHANGE [COLUMN] old new)에도 COMMENT 를 요구한다
     private val createTable = Regex("""CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?`?([\w.]+)`?\s*\(""", RegexOption.IGNORE_CASE)
     private val keyLine = setOf("PRIMARY", "UNIQUE", "KEY", "INDEX", "CONSTRAINT", "FOREIGN", "FULLTEXT", "SPATIAL", "CHECK")
     private val tableOptions =
@@ -135,6 +137,8 @@ object ConventionFiles {
             "COMMENT" to """\bCOMMENT\b""",
         ).map { (name, re) -> name to Regex(re, RegexOption.IGNORE_CASE) }
     private val comment = Regex("""\bCOMMENT\b""", RegexOption.IGNORE_CASE)
+    private val alterTable = Regex("""ALTER\s+TABLE\s+`?([\w.]+)`?""", RegexOption.IGNORE_CASE)
+    private val whitespace = Regex("""\s+""")
 
     fun tableShapeViolations(migrationDir: Path): List<String> =
         sqlFiles(migrationDir).flatMap { file ->
@@ -155,8 +159,31 @@ object ConventionFiles {
                         .filterNot { comment.containsMatchIn(it) }
                         .map { col -> "${file.name}: 테이블 $table 컬럼 ${col.split(Regex("""\s+""")).first().trim('`')} — COMMENT 없음" }
                 tableViolation + columnViolations
-            }
+            } +
+                alterTable.findAll(sql).flatMap { match ->
+                    val table = match.groupValues[1]
+                    val clauses = splitTopLevel(sql.substring(match.range.last + 1, statementEnd(sql, match.range.last)))
+                    clauses
+                        .filterNot { comment.containsMatchIn(it) }
+                        .mapNotNull { alteredColumn(it) }
+                        .map { col -> "${file.name}: 테이블 $table 컬럼 $col — COMMENT 없음" }
+                }
         }
+
+    // 컬럼 정의 절이면 컬럼 이름(CHANGE 는 새 이름), 아니면(키 · 제약 · DROP · RENAME …) null
+    private fun alteredColumn(clause: String): String? {
+        val words = clause.trim().split(whitespace)
+        val upper = words.map { it.uppercase() }
+
+        fun nameAt(i: Int) = words.getOrNull(i)?.trim('`')
+        val skipColumn = if (upper.getOrNull(1) == "COLUMN") 2 else 1
+        return when (upper.firstOrNull()) {
+            "ADD" -> if (upper.getOrNull(1) in keyLine || words.getOrNull(1)?.startsWith("(") == true) null else nameAt(skipColumn)
+            "MODIFY" -> nameAt(skipColumn)
+            "CHANGE" -> nameAt(skipColumn + 1)
+            else -> null
+        }
+    }
 
     // 따옴표 밖의 주석(-- · # · /* */)을 지우고 문자열 리터럴은 빈 '' 로 줄인다 — 리터럴 안의 괄호 · 쉼표 · -- · \' · '' 가 구조 판정에 섞이지 않게
     private fun stripCommentsAndLiterals(sql: String): String {
