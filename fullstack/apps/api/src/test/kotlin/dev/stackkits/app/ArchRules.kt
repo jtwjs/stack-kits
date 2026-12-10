@@ -6,6 +6,7 @@ import com.tngtech.archunit.core.domain.JavaEnumConstant
 import com.tngtech.archunit.core.domain.JavaField
 import com.tngtech.archunit.core.domain.JavaMethod
 import com.tngtech.archunit.core.domain.JavaMethodCall
+import com.tngtech.archunit.core.domain.JavaModifier
 import com.tngtech.archunit.lang.ArchCondition
 import com.tngtech.archunit.lang.ArchRule
 import com.tngtech.archunit.lang.ConditionEvents
@@ -68,19 +69,33 @@ object ArchRules {
                 },
             ).allowEmptyShould(true)
 
-    // A2 필드 주입 금지 — 생성자 주입만. final 이 아닌 필드(lateinit var)만 본다:
-    // -Xannotation-default-target=param-property 라 생성자 파라미터의 @Value 는 final 필드에도 붙지만 생성자 주입이다
+    // A2 필드 주입 금지 — 생성자 주입만(Spring 은 final 필드에도 주입하므로 val 도 본다).
+    // -Xannotation-default-target=param-property 라 생성자 속성의 @Value 는 파라미터와 필드 둘 다에 붙는다:
+    // 같은 클래스 생성자에 같은 어노테이션 · 같은 타입 파라미터가 있으면 생성자 주입으로 보고 뺀다
+    private val injectionAnnotations =
+        listOf(
+            "org.springframework.beans.factory.annotation.Autowired",
+            "org.springframework.beans.factory.annotation.Value",
+            "jakarta.inject.Inject",
+            "jakarta.annotation.Resource",
+        )
+
     val noFieldInjection: ArchRule =
-        noFields()
-            .that()
-            .areNotFinal()
-            .should()
-            .beAnnotatedWith("org.springframework.beans.factory.annotation.Autowired")
-            .orShould()
-            .beAnnotatedWith("org.springframework.beans.factory.annotation.Value")
-            .orShould()
-            .beAnnotatedWith("jakarta.inject.Inject")
-            .allowEmptyShould(true)
+        fields()
+            .should(
+                condition<JavaField>("not be injected into fields") { field, events ->
+                    val injected =
+                        injectionAnnotations.filter { field.isAnnotatedWith(it) }.filterNot { annotation ->
+                            field.owner.constructors.any { ctor ->
+                                ctor.parameters.any { it.rawType == field.rawType && it.isAnnotatedWith(annotation) }
+                            }
+                        }
+                    if (injected.isNotEmpty()) {
+                        val names = injected.joinToString { "@" + it.substringAfterLast('.') }
+                        events.add(SimpleConditionEvent.violated(field, "${field.fullName} 에 필드 주입($names) — 생성자 주입으로"))
+                    }
+                },
+            ).allowEmptyShould(true)
 
     // A3 엔티티는 data class 가 아니다 — equals/hashCode 가 지연 로딩 · 저장 전 id 와 엉킨다. copy · component1 은 data class 의 바이트코드 흔적
     val entitiesAreNotDataClasses: ArchRule =
@@ -108,6 +123,8 @@ object ArchRules {
             .areNotAnnotatedWith("jakarta.persistence.Convert") // 변환기가 저장 꼴을 정한다
             .and()
             .areNotAnnotatedWith("jakarta.persistence.Transient") // 저장하지 않는다
+            .and()
+            .doNotHaveModifier(JavaModifier.TRANSIENT) // @kotlin.jvm.Transient 도 저장하지 않는다
             .and(describe<JavaField>("have an enum type") { it.rawType.isEnum })
             .should(
                 condition<JavaField>("be annotated with @Enumerated(EnumType.STRING)") { field, events ->
@@ -190,15 +207,17 @@ object ArchRules {
             .allowEmptyShould(true)
 
     // A10 돈이 나가는 호출은 입구 하나 — *PaidClient 는 *PaidGateway 만 쓴다(한도 · 멱등 · 기록을 한곳에서). 이름을 맞춰야 규칙이 잡는다
-    // 게이트웨이 · 클라이언트 자신(구현 · 안쪽 익명 객체 포함, 이름의 $ 앞으로 판정)과 빈을 만드는 @Configuration 은 대상 밖
+    // 게이트웨이 · 클라이언트 자신과 그 구현(*Impl 포함 — 상위 타입으로 판정) · 안쪽 익명 객체(이름의 $ 앞으로 판정), 빈을 만드는 @Configuration 은 대상 밖
     val paidClientsOnlyThroughGateway: ArchRule =
         noClasses()
             .that(
                 describe<JavaClass>("are not paid gateways, paid clients or @Configuration") {
-                    val outer = it.name.substringAfterLast('.').substringBefore('$')
                     val configuration = "org.springframework.context.annotation.Configuration"
-                    !outer.endsWith("PaidGateway") &&
-                        !outer.endsWith("PaidClient") &&
+                    val outers =
+                        (listOf(it) + it.allRawInterfaces + it.allRawSuperclasses).map { c ->
+                            c.name.substringAfterLast('.').substringBefore('$')
+                        }
+                    outers.none { o -> o.endsWith("PaidGateway") || o.endsWith("PaidClient") } &&
                         !it.isAnnotatedWith(configuration) &&
                         !it.isMetaAnnotatedWith(configuration)
                 },

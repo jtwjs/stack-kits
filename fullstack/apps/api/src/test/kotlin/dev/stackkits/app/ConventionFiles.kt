@@ -158,7 +158,7 @@ object ConventionFiles {
             }
         }
 
-    // 따옴표 밖의 주석(-- · /* */)을 지우고 문자열 리터럴은 빈 '' 로 줄인다 — 리터럴 안의 괄호 · 쉼표 · -- · \' · '' 가 구조 판정에 섞이지 않게
+    // 따옴표 밖의 주석(-- · # · /* */)을 지우고 문자열 리터럴은 빈 '' 로 줄인다 — 리터럴 안의 괄호 · 쉼표 · -- · \' · '' 가 구조 판정에 섞이지 않게
     private fun stripCommentsAndLiterals(sql: String): String {
         val out = StringBuilder()
         var i = 0
@@ -179,7 +179,7 @@ object ConventionFiles {
                     i++
                 }
 
-                sql.startsWith("--", i) -> {
+                sql.startsWith("--", i) || c == '#' -> { // MySQL 은 # 도 줄 주석
                     i = sql.indexOf('\n', i).takeIf { it >= 0 } ?: sql.length
                 }
 
