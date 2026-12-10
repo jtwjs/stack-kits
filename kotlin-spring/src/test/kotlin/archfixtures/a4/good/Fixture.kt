@@ -2,6 +2,7 @@ package archfixtures.a4.good
 
 import jakarta.persistence.AttributeConverter
 import jakarta.persistence.Convert
+import jakarta.persistence.ElementCollection
 import jakarta.persistence.Entity
 import jakarta.persistence.EnumType
 import jakarta.persistence.Enumerated
@@ -37,4 +38,13 @@ class FooEntity(
     // import 없이 쓴 @Transient 는 kotlin.jvm.Transient(JVM transient 수식어) — JPA 도 저장하지 않는다
     @kotlin.jvm.Transient
     var jvmCached: FooStatus? = null
+
+    // 원소가 enum 인 컬렉션 — 원소 저장 꼴도 이름으로
+    @ElementCollection
+    @Enumerated(EnumType.STRING)
+    var history: MutableSet<FooStatus> = mutableSetOf()
+
+    // 원소가 enum 이 아닌 컬렉션은 대상 밖
+    @ElementCollection
+    var tags: MutableSet<String> = mutableSetOf()
 }

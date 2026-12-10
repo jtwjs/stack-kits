@@ -64,18 +64,31 @@ class ConventionFilesTest {
                       ddl-auto: update
                 """.trimIndent(),
             )
-            dir.resolve("application-prod.yaml").writeText("jwt-secret: abc\nexternal:\n  api-key: k-123\n  token: t-1\n")
+            dir.resolve("application-prod.yaml").writeText(
+                "jwt-secret: abc\nexternal:\n  api-key: k-123\n  token: t-1\n" +
+                    "jwt:\n  signing-key: s-1\n  private-key: p-1\noauth:\n  client_key: c-1\n  access-key: a-1\n",
+            )
 
             val violations = ConventionFiles.configViolations(dir)
 
-            listOf("password", "ddl-auto", "jwt-secret", "api-key", "token").forEach { key ->
+            listOf(
+                "password",
+                "ddl-auto",
+                "jwt-secret",
+                "api-key",
+                "token",
+                "signing-key",
+                "private-key",
+                "client_key",
+                "access-key",
+            ).forEach { key ->
                 assertTrue(violations.any { it.contains(key) }, "$key 를 못 잡았다: $violations")
             }
             assertTrue(violations.any { it.contains("application.yml") } && violations.any { it.contains("application-prod.yaml") })
         }
 
         @Test
-        fun `환경 변수 참조 · validate · none · 비밀값 아닌 키 · application 아닌 파일은 통과`(
+        fun `환경 변수 참조 · validate · none · 비밀값 아닌 키 · 참거짓과 숫자 값 · application 아닌 파일은 통과`(
             @TempDir dir: Path,
         ) {
             dir.resolve("application.yml").writeText(
@@ -88,6 +101,11 @@ class ConventionFilesTest {
                       ddl-auto: validate
                 session:
                   token-ttl: 30m
+                  keep-secret: true
+                  rotate-token: false
+                  refresh-token: 3600
+                db:
+                  primary-key: article_id
                 """.trimIndent(),
             )
             dir.resolve("application-test.yml").writeText("spring:\n  jpa:\n    hibernate:\n      ddl-auto: none\n")
@@ -276,12 +294,58 @@ class ConventionFilesTest {
         }
 
         @Test
-        fun `넷 다 있고 키 · 제약 줄에는 COMMENT 가 없어도 통과 — ALTER 문은 대상 밖`(
+        fun `넷 다 있고 키 · 제약 줄에는 COMMENT 가 없어도 통과`(
             @TempDir dir: Path,
         ) {
-            dir.resolve("V20261210120000__create_foo.sql").writeText(good + "\n\nALTER TABLE foo ADD COLUMN memo TEXT NULL;\n")
+            dir.resolve("V20261210120000__create_foo.sql").writeText(good)
 
             assertEquals(emptyList(), ConventionFiles.tableShapeViolations(dir))
+        }
+
+        @Test
+        fun `ALTER 의 컬럼 정의(ADD · ADD COLUMN · MODIFY · CHANGE)에 COMMENT 가 있고 키 · 제약 · 삭제 · 이름 변경은 COMMENT 없이 통과`(
+            @TempDir dir: Path,
+        ) {
+            dir.resolve("V20261210130000__alter_foo.sql").writeText(
+                """
+                ALTER TABLE foo ADD COLUMN memo TEXT NULL COMMENT '메모';
+                ALTER TABLE foo ADD note VARCHAR(20) NULL COMMENT '비고, 짧게';
+                ALTER TABLE foo MODIFY COLUMN memo VARCHAR(100) NULL COMMENT '메모(100자)';
+                alter table foo change column note remark varchar(20) null comment '비고';
+                ALTER TABLE foo ADD INDEX idx_foo_memo (memo), ADD UNIQUE KEY uk_foo_remark (remark);
+                ALTER TABLE foo ADD CONSTRAINT fk_foo_bar FOREIGN KEY (foo_id) REFERENCES bar (bar_id);
+                ALTER TABLE foo DROP COLUMN memo, RENAME COLUMN remark TO memo2;
+                """.trimIndent(),
+            )
+
+            assertEquals(emptyList(), ConventionFiles.tableShapeViolations(dir))
+        }
+
+        @Test
+        fun `ALTER 의 컬럼 정의에 COMMENT 가 없으면 위반 — 한 문의 두 번째 절까지`(
+            @TempDir dir: Path,
+        ) {
+            val cases =
+                mapOf(
+                    "add_column" to ("ALTER TABLE foo ADD COLUMN memo TEXT NULL;" to "memo"),
+                    "add_bare" to ("ALTER TABLE foo ADD note VARCHAR(20) NULL;" to "note"),
+                    "modify" to ("ALTER TABLE foo MODIFY COLUMN memo VARCHAR(100) NULL;" to "memo"),
+                    "change" to ("ALTER TABLE foo CHANGE COLUMN note remark VARCHAR(20) NULL;" to "remark"),
+                    "second_clause" to ("ALTER TABLE foo ADD COLUMN alpha INT NULL COMMENT '알파', ADD COLUMN beta INT NULL;" to "beta"),
+                )
+            val results =
+                cases.map { (name, case) ->
+                    val caseDir = Files.createDirectory(dir.resolve(name))
+                    caseDir.resolve("V20261210130000__$name.sql").writeText(case.first + "\n")
+                    Triple(name, case.second, ConventionFiles.tableShapeViolations(caseDir))
+                }
+
+            results.forEach { (name, column, violations) ->
+                assertTrue(
+                    violations.size == 1 && violations[0].contains(name) && violations[0].contains(column),
+                    "$name: 컬럼 $column 하나만 보고돼야 한다: $violations",
+                )
+            }
         }
 
         @Test

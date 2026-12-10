@@ -74,10 +74,14 @@ class ArchRulesTest {
     fun `A4 Enumerated 없는 enum 필드는 위반`() = assertViolates(ArchRules.entityEnumsAreStoredByName, "a4.badmissing", "status")
 
     @Test
+    fun `A4 ElementCollection 원소 enum 에 Enumerated 가 없으면 위반`() =
+        assertViolates(ArchRules.entityEnumsAreStoredByName, "a4.badcollection", "roles")
+
+    @Test
     fun `A4 EnumType_ORDINAL 은 위반`() = assertViolates(ArchRules.entityEnumsAreStoredByName, "a4.badordinal", "status")
 
     @Test
-    fun `A4 EnumType_STRING(본문 · 생성자 속성) · Convert · jakarta와 kotlin_jvm Transient 는 통과`() =
+    fun `A4 EnumType_STRING(본문 · 생성자 속성 · 컬렉션 원소) · Convert · Transient · enum 아닌 컬렉션은 통과`() =
         assertPasses(ArchRules.entityEnumsAreStoredByName, "a4.good")
 
     @Test
@@ -91,6 +95,18 @@ class ArchRulesTest {
 
     @Test
     fun `A6 domain 에서 UUID_randomUUID 는 위반`() = assertViolates(ArchRules.domainDoesNotReadClockOrRandom, "a6.baduuid", "randomUUID")
+
+    @Test
+    fun `A6 domain 에서 kotlin_time Clock_System_now 는 위반`() =
+        assertViolates(ArchRules.domainDoesNotReadClockOrRandom, "a6.badkotlinclock", "now")
+
+    @Test
+    fun `A6 domain 에서 kotlin_uuid Uuid_random 은 위반`() =
+        assertViolates(ArchRules.domainDoesNotReadClockOrRandom, "a6.badkotlinuuid", "random")
+
+    @Test
+    fun `A6 domain 에서 kotlin_random Random 은 위반`() =
+        assertViolates(ArchRules.domainDoesNotReadClockOrRandom, "a6.badkotlinrandom", "nextInt")
 
     @Test
     fun `A6 시각 · ID 를 인자로 받으면 통과`() = assertPasses(ArchRules.domainDoesNotReadClockOrRandom, "a6.good")
