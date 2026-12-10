@@ -113,9 +113,6 @@ class ConventionFilesTest {
                         web:
                           keystore:
                             private-key: file:/etc/ssl/server.key
-                        alt:
-                          keystore:
-                            private-key: optional:classpath:alt.key
                 session:
                   token-ttl: 30m
                   keep-secret: true
