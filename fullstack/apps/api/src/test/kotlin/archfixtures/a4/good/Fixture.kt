@@ -7,6 +7,7 @@ import jakarta.persistence.Entity
 import jakarta.persistence.EnumType
 import jakarta.persistence.Enumerated
 import jakarta.persistence.Id
+import jakarta.persistence.MapKeyEnumerated
 import jakarta.persistence.Transient
 
 enum class FooStatus { ON, OFF }
@@ -47,4 +48,9 @@ class FooEntity(
     // 원소가 enum 이 아닌 컬렉션은 대상 밖
     @ElementCollection
     var tags: MutableSet<String> = mutableSetOf()
+
+    // enum 이 맵의 키면 키 저장 꼴은 @MapKeyEnumerated 가 정한다
+    @ElementCollection
+    @MapKeyEnumerated(EnumType.STRING)
+    var labels: MutableMap<FooStatus, String> = mutableMapOf()
 }

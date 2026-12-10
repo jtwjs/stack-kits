@@ -78,10 +78,13 @@ class ArchRulesTest {
         assertViolates(ArchRules.entityEnumsAreStoredByName, "a4.badcollection", "roles")
 
     @Test
+    fun `A4 맵 키 enum 에 MapKeyEnumerated 가 없으면 위반`() = assertViolates(ArchRules.entityEnumsAreStoredByName, "a4.badmapkey", "labels")
+
+    @Test
     fun `A4 EnumType_ORDINAL 은 위반`() = assertViolates(ArchRules.entityEnumsAreStoredByName, "a4.badordinal", "status")
 
     @Test
-    fun `A4 EnumType_STRING(본문 · 생성자 속성 · 컬렉션 원소) · Convert · Transient · enum 아닌 컬렉션은 통과`() =
+    fun `A4 EnumType_STRING(본문 · 생성자 속성 · 컬렉션 원소) · 맵 키 MapKeyEnumerated · Convert · Transient · enum 아닌 컬렉션은 통과`() =
         assertPasses(ArchRules.entityEnumsAreStoredByName, "a4.good")
 
     @Test
