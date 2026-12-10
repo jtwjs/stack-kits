@@ -2,7 +2,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 상태 | 초안 (지휘 검토 대기) |
+| 상태 | 최종 승인 (2026-12-10, 사용자 · 지휘 경유) |
 | 대상 kit | `kotlin-spring/` · `fullstack/apps/api/` (같은 스택. 한쪽에 넣은 장치는 다른 쪽에도 같게 넣는다) |
 | 기준 | claude-harness `templates/stacks/be/` (v0.65.0): 공통 `rules/` 넷(api · db · domain · service) · `kotlin-spring/rules/` 넷(kotlin · spring-api · spring-data · spring-domain) · `ledger/` 넷 |
 | 앞선 일 | 프론트 kit은 #38에서 하네스 프론트 팩 넘김 목록을 kit 린트로 옮겼다. 이 설계서는 그 꼴(행마다 한 일 · 막는 장치 표, 위반 코드 테스트와 통과 짝, 하지 않은 것과 이유)을 따른다 |
@@ -44,11 +44,11 @@
 | api-4 | 응답 코드(201 · 202 · 204 · 409 · 400) | 글로만 | 의미 판정이다 |
 | api-5 · sa-1 | 에러 응답 한 곳 · `ProblemDetail` | 이미 막음 | `common/ErrorHandler` + `ArticleApiTest`의 400 케이스가 `application/problem+json`을 단언한다 |
 | api-6 | 빈 결과는 404가 아니라 빈 200 | 글로만 | 의미 판정이다 |
-| api-7 | 목록 API 상한 + 잘렸는지 드러냄 | 열린 질문 Q2 | `fullstack/apps/api`의 `GET /api/articles`가 맨 배열을 돌려준다(어김). 웹이 이 모양을 쓴다 |
+| api-7 | 목록 API 상한 + 잘렸는지 드러냄 | 글로만 (Q2) | `fullstack/apps/api`의 `GET /api/articles`가 맨 배열을 돌려준다(어김). 웹이 이 모양을 쓴다 |
 | api-8 · sa-2 | `openapi.json`은 생성물, 스냅샷 테스트 | 이미 막음 | `OpenApiContractTest` |
 | api-9 · sa-3 | 실제로 나는 에러 코드를 계약에 적는다 | 글로만 | 실제로 나는 코드를 기계가 모른다 |
 | api-10 · sa-4 | 응답 타입에 `Map` · `Any` 금지 | 장치 더함(일부) | A8. 컨트롤러 반환 타입만 본다. DTO 필드 안의 `Map`은 못 잡는다(한계) |
-| api-11 · sa-8 | enum은 이름 있는 스키마(`enumAsRef`) | 열린 질문 Q1 | 예시 `ArticleResponse.status`가 인라인 enum이다(어김) |
+| api-11 · sa-8 | enum은 이름 있는 스키마(`enumAsRef`) | 장치 더함 (Q1) | F5. 예시 `ArticleResponse.status`가 인라인 enum이라 걸린다 → 예시 수정 |
 | api-12 | 엔드포인트마다 `http/<도메인>.http` 요청 | 장치 더함 | F3 |
 | sa-5 | `@Operation(summary)` · DTO 필드 `@Schema(description)` | 장치 더함(일부) | A9는 `@Operation`만 본다. `@Schema`는 Kotlin 어노테이션 대상(파라미터 · 필드 · getter)이 갈려 판정이 흔들린다(추정) → 글로만 |
 | sa-6 | springdoc 2.8.17 미만 nullable | 해당 없음 | kit은 springdoc 3.2.0 |
@@ -63,11 +63,11 @@
 | db-3 | 열린 PR보다 운영에 먼저 적용 금지 | 글로만 | 운영 절차다 |
 | db-4 | 컬럼 삭제는 두 배포로 | 글로만 | 배포 절차다 |
 | db-5 | 적용된 마이그레이션 파일은 고치지 않는다 | kit 기본값 | Flyway `validateOnMigrate` 기본값이 켜져 있어 체크섬이 어긋나면 기동이 실패한다(추정: Flyway 기본값) |
-| db-6 | 테이블 단수 · PK `{테이블}_id` · 자연 키는 UNIQUE | 글로만 · 열린 질문 Q3 | 예시 PK가 `id`다(어김) |
+| db-6 | 테이블 단수 · PK `{테이블}_id` · 자연 키는 UNIQUE | 글로만 (Q3) | 예시 PK가 `id`다(어김) |
 | db-7 | `created_at` · `updated_at` 같은 이름 | 글로만 | 같은 역할 판정은 의미다 |
-| db-8 | COMMENT | 열린 질문 Q3 | 예시에 COMMENT가 없다(어김) |
+| db-8 | COMMENT | 장치 더함 (Q3) | F6. 예시에 COMMENT가 없어 걸린다 → 예시 수정 |
 | db-9 | 인덱스 이름 `uk_` · `idx_` | 글로만 | 예시에 인덱스가 없다 |
-| db-10 | 엔진 · 문자셋 · 콜레이션 명시 | 열린 질문 Q3 | 예시에 콜레이션이 없다(어김) |
+| db-10 | 엔진 · 문자셋 · 콜레이션 명시 | 장치 더함 (Q3) | F6. 예시에 콜레이션이 없어 걸린다 → 예시 수정 |
 | db-11 · sd-3 | enum은 이름으로 저장(`EnumType.STRING`) | 장치 더함 | A4 |
 | db-12 · sd-4 | 시각은 시간대 있는 타입(`Instant`) | 장치 더함 | A5 |
 | db-13 · sd-5 | 레거시 `DATETIME` 세션 시간대 고정 | 글로만 | 기존 데이터가 있는 레포 전제다. 새 프로젝트 뼈대에 정할 값이 없다 |
@@ -106,7 +106,7 @@
 | svc-3 · sd-11 | 큐 발행 · 알림은 커밋 뒤 | 글로만 | |
 | svc-4 ~ svc-6 | 작업 원장 · 멱등 소비 · 외부 흔적 | 글로만 | |
 | svc-7 | 성공 위장 금지 | 글로만 | |
-| svc-8 | 돈이 나가는 호출은 입구 하나 + 구조 테스트 | 열린 질문 Q4 | 하네스 글은 kit ArchUnit이 막는다고 하지만 kit에 그런 규칙이 없다(확인함, 「7」) |
+| svc-8 | 돈이 나가는 호출은 입구 하나 + 구조 테스트 | 장치 더함 (Q4) | A10. | 하네스 글은 kit ArchUnit이 막는다고 하지만 kit에 그런 규칙이 없다(확인함, 「7」) |
 | svc-9 · kt-8 | 표준 출력 금지 · 로거 | 장치 더함(일부) | A1. 「로거는 클래스마다 하나」는 글로만 |
 | svc-10 · kt-9 | 요청 ID가 모든 줄에(MDC) | kit 기본값 + 이미 막음(일부) | `common/RequestIdFilter`. `ArticleApiTest`가 `X-Request-Id` 응답 헤더를 단언한다. MDC가 로그 줄에 붙는지는 못 잰다 |
 | svc-11 | 시크릿 · 토큰 · 개인정보는 찍지 않는다 | 글로만 | 값 판정이다 |
@@ -165,10 +165,13 @@ A는 ArchUnit 규칙(Docker 없이 돈다), F는 파일 · 클래스패스 검�
 | A7 | 프록시가 못 가로채는 `@Transactional` | `@Transactional` 메서드는 `private`이 아니다 |
 | A8 | 엔티티 · `Map` · `Any` 응답 | `@RestController` 클래스의 public 메서드 반환 타입(타입 인자 포함)에 `@Entity` 클래스 · `Map` · `Object`가 없다 |
 | A9 | 문서 없는 엔드포인트 | `@RestController`의 `@*Mapping` 메서드는 `@Operation`을 단다 |
+| A10 | 유료 호출 입구 우회 | 이름이 `PaidGateway`로 끝나지 않는 클래스는 이름이 `PaidClient`로 끝나는 클래스에 의존하지 않는다. `allowEmptyShould(true)`(kit에 유료 호출이 없다) |
 | F1 | 순번 마이그레이션 | `db/migration`의 파일 이름이 `V<14자리 숫자>__<의도>.sql`이다 |
 | F2 | 설정 파일의 비밀값 · `ddl-auto` | `src/main/resources/application*.yml`에서 키 이름이 `password` · `secret` · `token` · `api-key`로 끝나는 값은 `${...}`만 쓴다. `ddl-auto`는 `validate` 또는 `none`이다 |
 | F3 | 손 확인 요청이 없는 엔드포인트 | `contracts/openapi.json`의 경로 · 메서드마다 `http/*.http`에 맞는 요청 줄이 하나 이상 있다(`{id}`는 아무 경로 조각과 맞는다) |
 | F4 | H2 | 테스트 클래스패스에서 `org.h2.Driver`를 못 찾는다 |
+| F5 | 인라인 enum | `contracts/openapi.json`의 `components.schemas.*.properties.*`에 `enum` 키가 없다(배열 `items` 안 포함). enum은 `$ref`로만 |
+| F6 | DB 꼴이 빠진 테이블 | `db/migration`의 `CREATE TABLE` 문마다 `ENGINE` · `CHARSET` · `COLLATE` · 테이블 `COMMENT`가 있고, 컬럼 정의 줄마다 `COMMENT`가 있다(`PRIMARY KEY` · `UNIQUE` · `KEY` · `INDEX` · `CONSTRAINT` · `FOREIGN KEY` 줄은 뺀다) |
 
 ### 4-2. 파일 배치
 
@@ -204,9 +207,12 @@ src/test/kotlin/
 | A7 | `@Transactional private fun` | `@Transactional fun`(public) |
 | A8 | 컨트롤러가 `@Entity` · `List<@Entity>` · `Map<String, Any>` 반환 | DTO · `List<DTO>` 반환 |
 | A9 | `@GetMapping`만 있고 `@Operation` 없음 | 둘 다 있음 |
+| A10 | `FooService`가 `FooPaidClient`를 받는다 | `FooPaidGateway`만 `FooPaidClient`를 받고, `FooService`는 게이트웨이를 받는다 |
 | F1 | `V2__add.sql` | `V20261210120000__add.sql` |
 | F2 | `password: secret123` · `ddl-auto: update` | `password: ${DB_PASSWORD}` · `ddl-auto: validate` |
 | F3 | 스펙에 `GET /api/foo/{id}`, `.http`에 없음 | `.http`에 `GET http://localhost:8080/api/foo/1` |
+| F5 | 속성에 인라인 `enum` · 배열 `items`에 인라인 `enum` | `$ref`만 |
+| F6 | `COLLATE` 없음 · 테이블 `COMMENT` 없음 · 컬럼 `COMMENT` 없음 | 넷 다 있음 |
 | F4 | (클래스패스는 픽스처로 못 바꾼다) | 실제 클래스패스에서 못 찾음을 단언. 위반 쪽은 H2를 `testRuntimeOnly`에 넣고 한 번 돌려 빨강을 보고 PR에 적는다 |
 
 「이미 막음」 중 테스트로 못 남기는 셋은 임시 복사본에서 한 번씩 깨 보고 결과를 PR에 적는다.
@@ -220,7 +226,9 @@ src/test/kotlin/
 - F1에 예시 `V1__create_article.sql`이 걸린다. 파일 이름을 `V20260101000000__create_article.sql`로 바꾼다(내용은 그대로). 두 kit 모두.
 - README 제거 체크리스트의 「첫 테이블로 `V1__*.sql`」 줄을 「`V<타임스탬프>__*.sql`」로 고친다. `kotlin-spring/README.md`와 `fullstack/README.md` 97~98줄이다. ⚠️ `fullstack/README.md`는 이 트랙 소유 경로(`fullstack/apps/api/**`) 밖이다 → Q5.
 - A1~A9 · F2~F4에는 지금 예시가 걸리지 않는다(코드를 읽어 확인함, 실행 확인은 구현 뒤).
-- Q1 · Q2 · Q3의 답에 따라 예시 수정이 늘 수 있다.
+- F5(Q1): 예시 `ArticleResponse.status`에 enum 이름 있는 스키마를 건다. `domain/ArticleStatus`에는 swagger 어노테이션을 달지 않는다(`domain/`은 프레임워크를 모른다). 두 kit 스냅샷과 `fullstack/apps/web/src/shared/api/generated.ts`를 다시 만든다.
+- F6(Q3): 예시 마이그레이션에 `COLLATE` · 테이블과 컬럼 `COMMENT`(코드 값은 값마다 뜻)를 넣는다. PK 이름 `id`는 그대로 둔다.
+- Q2: 목록 API는 그대로 둔다(어김은 PR 「하지 않은 것」에 적는다).
 
 ## 7. 하네스 글과 어긋난 곳 (보고만)
 
@@ -278,4 +286,6 @@ src/test/kotlin/
 | nextjs FSD는 옮기지 않음 · 메이저 버전 올림 보류 | 사용자(AI 추천 수용) |
 | 설계서 위치 `docs/bek-2026-12-10/` · 테스트 파일 배치(4-2) · 픽스처 패키지 `archfixtures` | 트랙 |
 | Q5: 소유 경로 예외 허용 — `fullstack/README.md` V1 체크리스트 줄, Q1이 ①이면 `fullstack/apps/web/src/shared/api/generated.ts` 재생성분까지(지금 stack-kits에 다른 트랙 없음) | 지휘 |
-| Q1 ~ Q4 | 대기 (사용자) |
+| Q1 장치 더함 · Q2 글로만 · Q3 SQL 검사 + 예시 고침(PK 이름 글로만) · Q4 이름 규약 ArchUnit | 사용자(AI 추천 수용) |
+| 실제 환경: 전체 빌드는 PR CI로 확인, 로컬은 Docker 없는 검사만. 새로 받기 빌드 시간은 「미측정: PR CI 실행 시간으로 대신」 | 사용자(AI 추천 수용) |
+| 설계서 최종 승인 | 사용자 |
