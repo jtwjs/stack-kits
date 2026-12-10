@@ -139,6 +139,10 @@ object ArchRules {
             .and()
             .areNotAnnotatedWith("jakarta.persistence.Convert") // 변환기가 저장 꼴을 정한다
             .and()
+            .areNotAnnotatedWith("org.hibernate.annotations.JdbcTypeCode") // JSON 등 — 여기에 @Enumerated 를 달면 Hibernate 가 부팅에 실패한다
+            .and()
+            .areNotAnnotatedWith("org.hibernate.annotations.Type")
+            .and()
             .areNotAnnotatedWith("jakarta.persistence.Transient") // 저장하지 않는다
             .and()
             .doNotHaveModifier(JavaModifier.TRANSIENT) // @kotlin.jvm.Transient 도 저장하지 않는다
@@ -186,7 +190,9 @@ object ArchRules {
 
                         owner == "kotlin.time.Clock${'$'}System" -> it.name == "now"
 
-                        owner == "kotlin.uuid.Uuid${'$'}Companion" -> it.name == "random"
+                        owner == "kotlin.uuid.Uuid${'$'}Companion" -> it.name in setOf("random", "generateV4", "generateV7")
+
+                        // V7NonMonotonicAt 은 시각을 인자로 받는다
 
                         owner == "kotlin.random.Random${'$'}Default" -> true
 

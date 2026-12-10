@@ -27,7 +27,9 @@ object ConventionFiles {
     // F2 설정 파일에 비밀값 리터럴 금지 · ddl-auto 는 validate/none — 스키마 변경은 마이그레이션으로만
     private val yamlEntry = Regex("""^\s*(?:-\s+)?([\w.\-]+)\s*:\s*(.*)$""")
     private val secretKey = Regex("""(password|secret|token|(api|private|signing|secret|access|client)[-_]?key)$""")
-    private val plainValue = Regex("""^(true|false|-?\d+(\.\d+)?)$""", RegexOption.IGNORE_CASE) // 참거짓 · 숫자는 비밀값이 아니다(keep-secret: true)
+
+    // 참거짓 · 숫자 · 리소스 위치(classpath: · file: · optional:)는 비밀값 자체가 아니다(keep-secret: true · private-key: classpath:server.key)
+    private val plainValue = Regex("""^(true|false|-?\d+(\.\d+)?|(classpath|file|optional):.*)$""", RegexOption.IGNORE_CASE)
     private val envRef = Regex("""^\$\{.+}$""")
 
     fun configViolations(resourcesDir: Path): List<String> {
