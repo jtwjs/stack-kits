@@ -295,20 +295,20 @@ src/test/kotlin/
 
 | 확인 | 결과 |
 |---|---|
-| 두 kit `./gradlew ktlintCheck test` | 초록, kit마다 81건 실패 0 |
-| 위반 픽스처 빨강 · 통과 픽스처 초록 | `ArchRulesTest` 37건 · `ConventionFilesTest` 22건 통과(위반 단언은 빈 대상 위반을 거르고 위반 자리 이름까지 본다) |
+| 두 kit `./gradlew ktlintCheck test` | 초록, kit마다 83건 실패 0 |
+| 위반 픽스처 빨강 · 통과 픽스처 초록 | `ArchRulesTest` 39건 · `ConventionFilesTest` 22건 통과(위반 단언은 빈 대상 위반을 거르고 위반 자리 이름까지 본다) |
 | 실제 파일 검사가 예시 수정 전에 빨강이었나 | F5 · F6: 예시 수정 전 커밋에서 빨강. F1: 이름 변경이 장치 커밋에 같이 들어가 따로 확인(`V1__`로 되돌리면 빨강) |
 | F4 H2 | `testRuntimeOnly("com.h2database:h2")`를 넣으면 빨강 |
 | 이미 막음 깨 보기 | 스냅샷(summary 한 글자) 빨강 · `KotlinRequiredSchemaConverter`(`@Component` 뗌) 빨강 · 어노테이션 대상 플래그(뺌) 초록(§7) |
 | enumAsRef | 속성 단위 `@Schema(enumAsRef = true)`로 `$ref` 생성 확인. 웹 생성 타입 재생성 후 `pnpm verify` 초록(114건) |
 | 새로 받기 빌드(임시 폴더 복사, Gradle 캐시 · Docker 이미지 있음) | `kotlin-spring` 26초 · `fullstack/apps/api` 26초 초록. 참고: main 기준 `kotlin-spring` 53초 |
-| 새 맥락 리뷰 | 1회차 🔴 2 · 🟡 5 · 확인 필요 1 → 실제 설정 오탐 · 터짐 5건을 짝 테스트 먼저 쓰고 고침. 2회차(수정분) 🔴 2(A2가 본문 `val` 주입 · `@Resource`를 놓친 퇴행, A10 `*Impl` 오탐) · 🟡 3 → 고침, 놓쳤던 경우는 위반 픽스처로 박음. 3회차(수정분) 진행 |
+| 새 맥락 리뷰 | 1회차 🔴 2 · 🟡 5 · 확인 필요 1 → 실제 설정 오탐 · 터짐 5건을 짝 테스트 먼저 쓰고 고침. 2회차(수정분) 🔴 2(A2가 본문 `val` 주입 · `@Resource`를 놓친 퇴행, A10 `*Impl` 오탐) · 🟡 3 → 고침, 놓쳤던 경우는 위반 픽스처로 박음. 3회차(수정분) 🔴 0 · 🟡 2 → A2 생성자 · 본문 같은 타입 짝짓기 퇴행은 짝 테스트 먼저 쓰고 고침(생성자의 필드 SET + 어노테이션 값 대조), 백틱 안 `#`는 한계 |
 
 ### 알려진 한계 (이번에 고치지 않음)
 
 | 장치 | 한계 |
 |---|---|
-| A2 | `javax.inject.Inject`는 보지 않는다(jakarta 전제). 생성자 파라미터와 본문 필드가 같은 어노테이션 · 같은 타입이면 본문 쪽을 놓친다(파라미터 이름을 대조하지 않음) |
+| A2 | `javax.inject.Inject`는 보지 않는다(jakarta 전제). setter 주입(`@set:Value`)은 보지 않는다. 본문에 값을 넣어 둔 `@Autowired val x: Dep? = null`이 같은 타입 · 같은 값의 생성자 파라미터와 함께 있으면 놓칠 수 있다(추정) |
 | A3 | 엔티티에 손으로 만든 `copy()`도 data class로 본다 |
 | A4 | `@get:Enumerated`(getter 쪽)는 못 알아본다. `@MappedSuperclass` · `@Embeddable`의 enum 필드는 보지 않는다. `@Converter(autoApply = true)`가 적용되는 필드도 위반으로 본다 |
 | A6 | `OffsetDateTime.now` · `ZonedDateTime.now` · `LocalTime.now` · `System.currentTimeMillis`는 못 잡는다 |
@@ -317,5 +317,5 @@ src/test/kotlin/
 | F2 | YAML을 줄 단위로 읽는다(여러 줄 값 · 앵커 못 봄). `${ENV:기본값}` 안의 리터럴 · `application.properties` · `hibernate.hbm2ddl.auto` · 카멜 표기 키는 못 잡는다 |
 | F3 | `server.servlet.context-path`를 쓰면 스펙 경로와 `.http` 경로가 어긋날 수 있다(미확인) |
 | F5 | `components.schemas`만 본다(쿼리 파라미터 인라인 enum 못 잡음) |
-| F6 | 컬럼 이름이 `comment`면 COMMENT 절이 없어도 놓친다. 스키마가 붙은 테이블 이름(`` `app`.`foo` ``)은 대상에서 빠진다. 백틱 안 따옴표 · `#`는 처리하지 않는다. MySQL 실행 주석(`/*!80000 … */`)도 지워 그 안의 `COLLATE`를 못 본다. 공백 없는 `--`(`5--3`)도 주석으로 본다 |
+| F6 | 컬럼 이름이 `comment`면 COMMENT 절이 없어도 놓친다. 스키마가 붙은 테이블 이름(`` `app`.`foo` ``)은 대상에서 빠진다. 백틱으로 감싼 이름 안의 따옴표 · `#`는 처리하지 않는다(`#` 줄 주석 자체는 처리한다). MySQL 실행 주석(`/*!80000 … */`)도 지워 그 안의 `COLLATE`를 못 본다. 공백 없는 `--`(`5--3`)도 주석으로 본다 |
 | api-7 | 목록 API 상한은 글로만(D2). `fullstack/apps/api` `GET /api/articles`는 맨 배열 그대로 |
