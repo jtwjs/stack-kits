@@ -118,7 +118,7 @@
 |---|---|---|---|
 | kt-1 · kt-3 | DTO의 `?`는 비즈니스상 빌 때만 | 글로만 | 응답 DTO의 `?` 변화는 스냅샷 diff로 드러난다 |
 | kt-2 | `requireNotNull` 한 번, `!!` 흩뿌림 금지 | 글로만 | 「흩뿌림」은 개수 판정이다 |
-| kt-4 | 요청 DTO는 `?` + `@NotBlank`, `-Xannotation-default-target=param-property` | 이미 막음 | 플래그를 빼면 `ArticleApiTest` 400 케이스가 실패한다(하네스 2026-09-27 실측, 이번에 다시 확인) |
+| kt-4 | 요청 DTO는 `?` + `@NotBlank`, `-Xannotation-default-target=param-property` | 글로만(막는 장치 없음, 확인함) | 2026-12-10 실측: 플래그를 빼도 `ArticleApiTest` 3건이 통과한다. 400 케이스가 통과하므로 `@NotBlank`는 플래그 없이도 걸린다. 원인 추정: Kotlin 2.4에서 이 대상 규칙이 기본값이 됐다. 하네스 글 · kit 주석과 어긋남(§7) |
 | kt-5 | 엔티티는 `data class` 금지 | 장치 더함 | A3 |
 | kt-6 | `plugin.jpa` · `plugin.spring` | kit 기본값 | `build.gradle.kts` |
 | kt-7 | 생성자 주입, 필드 주입 금지 | 장치 더함 | A2 |
@@ -238,6 +238,7 @@ src/test/kotlin/
 | `api.md` · `spring-api.md`: enum은 `enumAsRef`로 이름 있는 스키마 | kit 예시 `ArticleResponse.status`가 인라인 enum이다 | 확인함(`contracts/openapi.json`) |
 | `api.md`: 목록 API는 상한 + `truncated` · `nextCursor` | `fullstack/apps/api` `GET /api/articles`가 전체를 맨 배열로 돌려준다 | 확인함 |
 | `db.md`: PK `{테이블}_id` · COMMENT · 콜레이션 명시 · 타임스탬프 버전 | 예시 마이그레이션이 넷 다 어긴다 | 확인함 |
+| `kotlin.md`: 「플래그가 없으면 `@field:`가 필요, 빼면 400 테스트 실패(2026-09-27 실측)」 · kit `ArticleDtos.kt` 주석 「빼면 검증이 조용히 사라진다」 | Kotlin 2.4.21 kit에서 플래그를 빼도 검증이 걸린다(400 테스트 통과) | 확인함(현상) · 추정(원인: Kotlin 2.4 기본값) |
 
 ## 8. 실제 환경 확인 계획
 
@@ -289,3 +290,32 @@ src/test/kotlin/
 | Q1 장치 더함 · Q2 글로만 · Q3 SQL 검사 + 예시 고침(PK 이름 글로만) · Q4 이름 규약 ArchUnit | 사용자(AI 추천 수용) |
 | 실제 환경: 전체 빌드는 PR CI로 확인, 로컬은 Docker 없는 검사만. 새로 받기 빌드 시간은 「미측정: PR CI 실행 시간으로 대신」 | 사용자(AI 추천 수용) |
 | 설계서 최종 승인 | 사용자 |
+
+## 12. 결과 (2026-12-10)
+
+| 확인 | 결과 |
+|---|---|
+| 두 kit `./gradlew ktlintCheck test` | 초록, kit마다 77건 실패 0 |
+| 위반 픽스처 빨강 · 통과 픽스처 초록 | `ArchRulesTest` 34건 · `ConventionFilesTest` 21건 통과(위반 단언은 빈 대상 위반을 거르고 위반 자리 이름까지 본다) |
+| 실제 파일 검사가 예시 수정 전에 빨강이었나 | F5 · F6: 예시 수정 전 커밋에서 빨강. F1: 이름 변경이 장치 커밋에 같이 들어가 따로 확인(`V1__`로 되돌리면 빨강) |
+| F4 H2 | `testRuntimeOnly("com.h2database:h2")`를 넣으면 빨강 |
+| 이미 막음 깨 보기 | 스냅샷(summary 한 글자) 빨강 · `KotlinRequiredSchemaConverter`(`@Component` 뗌) 빨강 · 어노테이션 대상 플래그(뺌) 초록(§7) |
+| enumAsRef | 속성 단위 `@Schema(enumAsRef = true)`로 `$ref` 생성 확인. 웹 생성 타입 재생성 후 `pnpm verify` 초록(114건) |
+| 새로 받기 빌드(임시 폴더 복사, Gradle 캐시 · Docker 이미지 있음) | `kotlin-spring` 26초 · `fullstack/apps/api` 26초 초록. 참고: main 기준 `kotlin-spring` 53초 |
+| 새 맥락 리뷰 | 1회차 🔴 2 · 🟡 5 · 확인 필요 1. 실제 설정 오탐 · 터짐 5건은 짝 테스트 먼저 쓰고 고침. 2회차는 수정분만 |
+
+### 알려진 한계 (이번에 고치지 않음)
+
+| 장치 | 한계 |
+|---|---|
+| A2 | `javax.inject.Inject`는 보지 않는다(jakarta 전제) |
+| A3 | 엔티티에 손으로 만든 `copy()`도 data class로 본다 |
+| A4 | `@get:Enumerated`(getter 쪽)는 못 알아본다. `@MappedSuperclass` · `@Embeddable`의 enum 필드는 보지 않는다 |
+| A6 | `OffsetDateTime.now` · `ZonedDateTime.now` · `LocalTime.now` · `System.currentTimeMillis`는 못 잡는다 |
+| A8 | `suspend` 핸들러는 바이트코드 반환이 `Object`라 위반으로 본다(kit에 coroutines 없음). `List<*>` 반환도 걸릴 수 있다(추정) |
+| A10 | 이름 규약을 안 따르면 규칙이 비어 있다. `@Configuration` 클래스 안의 유료 호출은 보지 않는다 |
+| F2 | YAML을 줄 단위로 읽는다(여러 줄 값 · 앵커 못 봄). `${ENV:기본값}` 안의 리터럴 · `application.properties` · `hibernate.hbm2ddl.auto` · 카멜 표기 키는 못 잡는다 |
+| F3 | `server.servlet.context-path`를 쓰면 스펙 경로와 `.http` 경로가 어긋날 수 있다(미확인) |
+| F5 | `components.schemas`만 본다(쿼리 파라미터 인라인 enum 못 잡음) |
+| F6 | 컬럼 이름이 `comment`면 COMMENT 절이 없어도 놓친다. 스키마가 붙은 테이블 이름(`` `app`.`foo` ``)은 대상에서 빠진다. MySQL `#` 줄 주석 · 백틱 안 따옴표는 처리하지 않는다 |
+| api-7 | 목록 API 상한은 글로만(D2). `fullstack/apps/api` `GET /api/articles`는 맨 배열 그대로 |
