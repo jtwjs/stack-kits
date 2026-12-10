@@ -11,7 +11,7 @@ class FooUser(
     private val dependency: FooDependency,
 )
 
-// 생성자 파라미터의 @Value 는 생성자 주입이다. -Xannotation-default-target=param-property 라 필드에도 붙지만 위반이 아니다
+// 생성자 파라미터의 @Value 는 생성자 주입이다. Kotlin 2.4 부터 기본 규칙(param-property)이라 필드에도 붙지만 위반이 아니다
 @Component
 class FooProps(
     @Value("\${foo.limit:10}") private val limit: Int,

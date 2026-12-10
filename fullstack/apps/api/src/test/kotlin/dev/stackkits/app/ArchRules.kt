@@ -76,7 +76,7 @@ object ArchRules {
             ).allowEmptyShould(true)
 
     // A2 필드 주입 금지 — 생성자 주입만(Spring 은 final 필드에도 주입하므로 val 도 본다).
-    // -Xannotation-default-target=param-property 라 생성자 속성의 @Value 는 파라미터와 필드 둘 다에 붙는다:
+    // Kotlin 2.4 부터 기본 규칙(param-property)이라 생성자 속성의 @Value 는 파라미터와 필드 둘 다에 붙는다:
     // 생성자가 그 필드에 값을 넣고(SET), 같은 어노테이션 · 같은 타입 · 같은 어노테이션 값의 파라미터가 있으면 생성자 주입으로 보고 뺀다
     private val injectionAnnotations =
         listOf(
