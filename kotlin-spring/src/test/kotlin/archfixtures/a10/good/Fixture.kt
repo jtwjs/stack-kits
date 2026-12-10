@@ -47,3 +47,22 @@ class BarPaidGateway(
             }
         }
 }
+
+// 4) 흔한 *Impl 이름 — 인터페이스가 PaidClient · PaidGateway 로 끝나면 구현도 그쪽이다
+interface BazPaidClient {
+    fun charge(amount: Long): Long
+}
+
+class BazPaidClientImpl : BazPaidClient {
+    override fun charge(amount: Long): Long = amount
+}
+
+interface BazPaidGateway {
+    fun charge(amount: Long): Long
+}
+
+class BazPaidGatewayImpl(
+    private val client: BazPaidClient,
+) : BazPaidGateway {
+    override fun charge(amount: Long): Long = client.charge(amount)
+}

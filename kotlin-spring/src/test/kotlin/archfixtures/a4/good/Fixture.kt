@@ -33,4 +33,8 @@ class FooEntity(
     // 저장하지 않는 필드
     @Transient
     var cached: FooStatus? = null
+
+    // import 없이 쓴 @Transient 는 kotlin.jvm.Transient(JVM transient 수식어) — JPA 도 저장하지 않는다
+    @kotlin.jvm.Transient
+    var jvmCached: FooStatus? = null
 }

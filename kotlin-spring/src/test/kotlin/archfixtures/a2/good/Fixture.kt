@@ -16,3 +16,9 @@ class FooUser(
 class FooProps(
     @Value("\${foo.limit:10}") private val limit: Int,
 )
+
+// 생성자 var 속성도 생성자 주입이다(필드가 final 이 아니어도)
+@Component
+class FooMutableProps(
+    @Value("\${foo.size:3}") var size: Int,
+)

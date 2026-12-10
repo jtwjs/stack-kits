@@ -149,6 +149,18 @@ class ConventionFilesTest {
 
             assertEquals(emptyList(), ConventionFiles.httpCoverageViolations(spec, dir.resolve("http")))
         }
+
+        @Test
+        fun `엔드포인트가 있는데 http 폴더가 없으면 통과시키지 않는다`(
+            @TempDir dir: Path,
+        ) {
+            val spec = dir.resolve("openapi.json")
+            spec.writeText("""{"paths":{"/api/foo":{"get":{}}}}""")
+
+            val outcome = runCatching { ConventionFiles.httpCoverageViolations(spec, dir.resolve("http")) }
+
+            assertTrue(outcome.isFailure || outcome.getOrThrow().isNotEmpty(), "http 폴더 없이 통과했다: $outcome")
+        }
     }
 
     @Nested
@@ -236,6 +248,8 @@ class ConventionFilesTest {
                     "block_comment_in_body" to "/* block 'comment', with comma */\n    $idLine",
                     "escaped_quote" to "foo_id BIGINT NOT NULL AUTO_INCREMENT COMMENT 'it\\'s the id',",
                     "dashes_inside_quotes" to "foo_id BIGINT NOT NULL AUTO_INCREMENT COMMENT '범위 -- 끝(don)',",
+                    "hash_comment_in_body" to "# don't reorder: MySQL # 줄 주석\n    $idLine",
+                    "hash_inside_quotes" to "foo_id BIGINT NOT NULL AUTO_INCREMENT COMMENT '순번 #1, 처음 행',",
                 )
             val results =
                 cases.map { (name, column) ->
@@ -255,7 +269,7 @@ class ConventionFilesTest {
             @TempDir dir: Path,
         ) {
             dir.resolve("V20261210120000__commented_out.sql").writeText(
-                "-- CREATE TABLE old (x INT);\n/* CREATE TABLE older (y INT); */\n$good\n",
+                "-- CREATE TABLE old (x INT);\n/* CREATE TABLE older (y INT); */\n# CREATE TABLE oldest (z INT);\n$good\n",
             )
 
             assertEquals(emptyList(), ConventionFiles.tableShapeViolations(dir))
