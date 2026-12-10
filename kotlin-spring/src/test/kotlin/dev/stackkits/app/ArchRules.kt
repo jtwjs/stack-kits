@@ -16,7 +16,6 @@ import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods
 import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses
 import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noFields
 import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noMethods
-import com.tngtech.archunit.library.GeneralCodingRules
 import java.time.LocalDateTime
 
 // 하네스 백엔드 팩 규칙 중 기계로 판정되는 것. 규칙 정의는 여기 한곳 — ArchitectureTest 가 main 코드에 걸고, ArchRulesTest 가 픽스처로 실제로 잡는지 본다.
@@ -69,8 +68,19 @@ object ArchRules {
                 },
             ).allowEmptyShould(true)
 
-    // A2 필드 주입 금지 — 생성자 주입만
-    val noFieldInjection: ArchRule = GeneralCodingRules.NO_CLASSES_SHOULD_USE_FIELD_INJECTION.allowEmptyShould(true)
+    // A2 필드 주입 금지 — 생성자 주입만. final 이 아닌 필드(lateinit var)만 본다:
+    // -Xannotation-default-target=param-property 라 생성자 파라미터의 @Value 는 final 필드에도 붙지만 생성자 주입이다
+    val noFieldInjection: ArchRule =
+        noFields()
+            .that()
+            .areNotFinal()
+            .should()
+            .beAnnotatedWith("org.springframework.beans.factory.annotation.Autowired")
+            .orShould()
+            .beAnnotatedWith("org.springframework.beans.factory.annotation.Value")
+            .orShould()
+            .beAnnotatedWith("jakarta.inject.Inject")
+            .allowEmptyShould(true)
 
     // A3 엔티티는 data class 가 아니다 — equals/hashCode 가 지연 로딩 · 저장 전 id 와 엉킨다. copy · component1 은 data class 의 바이트코드 흔적
     val entitiesAreNotDataClasses: ArchRule =
@@ -94,6 +104,10 @@ object ArchRules {
             .areAnnotatedWith(ENTITY)
             .and()
             .areNotStatic()
+            .and()
+            .areNotAnnotatedWith("jakarta.persistence.Convert") // 변환기가 저장 꼴을 정한다
+            .and()
+            .areNotAnnotatedWith("jakarta.persistence.Transient") // 저장하지 않는다
             .and(describe<JavaField>("have an enum type") { it.rawType.isEnum })
             .should(
                 condition<JavaField>("be annotated with @Enumerated(EnumType.STRING)") { field, events ->
@@ -176,11 +190,19 @@ object ArchRules {
             .allowEmptyShould(true)
 
     // A10 돈이 나가는 호출은 입구 하나 — *PaidClient 는 *PaidGateway 만 쓴다(한도 · 멱등 · 기록을 한곳에서). 이름을 맞춰야 규칙이 잡는다
+    // 게이트웨이 · 클라이언트 자신(구현 · 안쪽 익명 객체 포함, 이름의 $ 앞으로 판정)과 빈을 만드는 @Configuration 은 대상 밖
     val paidClientsOnlyThroughGateway: ArchRule =
         noClasses()
-            .that()
-            .haveSimpleNameNotEndingWith("PaidGateway")
-            .should()
+            .that(
+                describe<JavaClass>("are not paid gateways, paid clients or @Configuration") {
+                    val outer = it.name.substringAfterLast('.').substringBefore('$')
+                    val configuration = "org.springframework.context.annotation.Configuration"
+                    !outer.endsWith("PaidGateway") &&
+                        !outer.endsWith("PaidClient") &&
+                        !it.isAnnotatedWith(configuration) &&
+                        !it.isMetaAnnotatedWith(configuration)
+                },
+            ).should()
             .dependOnClassesThat()
             .haveSimpleNameEndingWith("PaidClient")
             .allowEmptyShould(true)

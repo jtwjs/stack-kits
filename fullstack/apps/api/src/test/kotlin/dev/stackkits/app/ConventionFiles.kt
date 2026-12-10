@@ -69,6 +69,16 @@ object ConventionFiles {
         openapi: Path,
         httpDir: Path,
     ): List<String> {
+        val endpoints =
+            readJson(openapi).path("paths").properties().flatMap { (path, item) ->
+                item
+                    .properties()
+                    .map { it.key }
+                    .filter { it in httpMethods }
+                    .map { it.uppercase() to path }
+            }
+        // 예시 도메인을 지워 엔드포인트가 0개면 http/ 폴더가 없어도 된다
+        if (endpoints.isEmpty()) return emptyList()
         require(httpDir.isDirectory()) { "$httpDir 가 없다" }
         val requests =
             Files.walk(httpDir).use { s -> s.filter { it.extension == "http" }.toList() }.flatMap { file ->
@@ -76,16 +86,9 @@ object ConventionFiles {
                     requestLine.find(line.trim())?.destructured?.let { (method, url) -> method to pathOf(url) }
                 }
             }
-        return readJson(openapi).path("paths").properties().flatMap { (path, item) ->
-            val pattern = pathPattern(path)
-            item
-                .properties()
-                .map { it.key }
-                .filter { it in httpMethods }
-                .map { it.uppercase() }
-                .filterNot { method -> requests.any { (m, p) -> m == method && pattern.matches(p) } }
-                .map { method -> "$method $path: http/*.http 에 맞는 요청 줄이 없다" }
-        }
+        return endpoints
+            .filterNot { (method, path) -> requests.any { (m, p) -> m == method && pathPattern(path).matches(p) } }
+            .map { (method, path) -> "$method $path: http/*.http 에 맞는 요청 줄이 없다" }
     }
 
     // http://host:8080/api/foo/1?x=1 · {{host}}/api/foo/1 → /api/foo/1
@@ -135,7 +138,7 @@ object ConventionFiles {
 
     fun tableShapeViolations(migrationDir: Path): List<String> =
         sqlFiles(migrationDir).flatMap { file ->
-            val sql = file.readText()
+            val sql = stripCommentsAndLiterals(file.readText())
             createTable.findAll(sql).flatMap { match ->
                 val table = match.groupValues[1]
                 val open = match.range.last
@@ -154,6 +157,45 @@ object ConventionFiles {
                 tableViolation + columnViolations
             }
         }
+
+    // 따옴표 밖의 주석(-- · /* */)을 지우고 문자열 리터럴은 빈 '' 로 줄인다 — 리터럴 안의 괄호 · 쉼표 · -- · \' · '' 가 구조 판정에 섞이지 않게
+    private fun stripCommentsAndLiterals(sql: String): String {
+        val out = StringBuilder()
+        var i = 0
+        while (i < sql.length) {
+            val c = sql[i]
+            when {
+                c == '\'' || c == '"' -> {
+                    i++
+                    while (i < sql.length) {
+                        when {
+                            sql[i] == '\\' -> i += 2
+                            sql[i] == c && sql.getOrNull(i + 1) == c -> i += 2
+                            sql[i] == c -> break
+                            else -> i++
+                        }
+                    }
+                    out.append(c).append(c)
+                    i++
+                }
+
+                sql.startsWith("--", i) -> {
+                    i = sql.indexOf('\n', i).takeIf { it >= 0 } ?: sql.length
+                }
+
+                sql.startsWith("/*", i) -> {
+                    i = sql.indexOf("*/", i + 2).takeIf { it >= 0 }?.plus(2) ?: sql.length
+                    out.append(' ')
+                }
+
+                else -> {
+                    out.append(c)
+                    i++
+                }
+            }
+        }
+        return out.toString()
+    }
 
     // 따옴표 안의 괄호 · 쉼표 · 세미콜론은 세지 않는다(COMMENT '상태: ON(켜짐, 기본)')
     private fun closingParen(
