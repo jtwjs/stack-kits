@@ -159,7 +159,7 @@ A는 ArchUnit 규칙(Docker 없이 돈다), F는 파일 · 클래스패스 검�
 | A1 | 표준 출력 | 어떤 클래스도 `System.out` · `System.err`에 접근하지 않고, `kotlin.io.ConsoleKt`의 `print` · `println`을 부르지 않는다. Kotlin `println`은 인라인돼 바이트코드에 `System.out` 접근으로 남는다(지휘 리뷰 확인). `ConsoleKt` 분기는 인라인되지 않는 경우의 예비다 |
 | A2 | 필드 주입 | ArchUnit `GeneralCodingRules.NO_CLASSES_SHOULD_USE_FIELD_INJECTION`. `@Autowired lateinit var`가 필드에 붙는지 위반 코드로 확인 |
 | A3 | 엔티티 `data class` | `@Entity` 클래스에 `copy` · `component1` 메서드가 없다(Kotlin `data class`의 바이트코드 흔적) |
-| A4 | enum 순서 번호 저장 | `@Entity` 클래스의 enum 필드와 원소가 enum인 컬렉션 필드는 `@Enumerated(EnumType.STRING)`을 단다. `Map` 필드는 키가 enum이면 `@MapKeyEnumerated(EnumType.STRING)`, 값이 enum이면 `@Enumerated(EnumType.STRING)`을 단다 |
+| A4 | enum 순서 번호 저장 | `@Entity` 클래스의 enum 필드와 원소가 enum인 컬렉션 필드는 `@Enumerated(EnumType.STRING)`을 단다. `Map` 필드는 키가 enum이면 `@MapKeyEnumerated(EnumType.STRING)`, 값이 enum이면 `@Enumerated(EnumType.STRING)`을 단다. `@JdbcTypeCode`가 붙은 필드는 코드 값으로만 판정한다: JSON · SQLXML · 문자 계열(VARCHAR · CHAR · NVARCHAR · NCHAR · LONGVARCHAR · LONGNVARCHAR · ENUM)은 통과, 그 밖의 코드는 `@Enumerated(STRING)`이 있어도 위반(Hibernate 7에서 숫자 코드가 이겨 순서 번호를 저장) |
 | A5 | 시간대 없는 시각 | 어떤 필드도 `LocalDateTime` 타입이 아니다 |
 | A6 | `domain/`의 현재 시각 · 난수 ID | `..domain..` 클래스는 `Instant.now` · `LocalDateTime.now` · `LocalDate.now` · `Clock.system*` · `UUID.randomUUID`와 Kotlin 표준 `kotlin.time.Clock.System.now` · `kotlin.uuid.Uuid.random` · `generateV4` · `generateV7` · `kotlin.random.Random`(기본 인스턴스의 모든 메서드)을 부르지 않는다 |
 | A7 | 프록시가 못 가로채는 `@Transactional` | `@Transactional` 메서드는 `private`이 아니다 |
@@ -296,14 +296,14 @@ src/test/kotlin/
 
 | 확인 | 결과 |
 |---|---|
-| 두 kit `./gradlew ktlintCheck test` | 초록, kit마다 94건 실패 0 |
-| 위반 픽스처 빨강 · 통과 픽스처 초록 | `ArchRulesTest` 48건 · `ConventionFilesTest` 24건 통과(위반 단언은 빈 대상 위반을 거르고 위반 자리 이름까지 본다) |
+| 두 kit `./gradlew ktlintCheck test` | 초록, kit마다 95건 실패 0 |
+| 위반 픽스처 빨강 · 통과 픽스처 초록 | `ArchRulesTest` 49건 · `ConventionFilesTest` 24건 통과(위반 단언은 빈 대상 위반을 거르고 위반 자리 이름까지 본다) |
 | 실제 파일 검사가 예시 수정 전에 빨강이었나 | F5 · F6: 예시 수정 전 커밋에서 빨강. F1: 이름 변경이 장치 커밋에 같이 들어가 따로 확인(`V1__`로 되돌리면 빨강) |
 | F4 H2 | `testRuntimeOnly("com.h2database:h2")`를 넣으면 빨강 |
 | 이미 막음 깨 보기 | 스냅샷(summary 한 글자) 빨강 · `KotlinRequiredSchemaConverter`(`@Component` 뗌) 빨강 · 어노테이션 대상 플래그(뺌) 초록(§7) |
 | enumAsRef | 속성 단위 `@Schema(enumAsRef = true)`로 `$ref` 생성 확인. 웹 생성 타입 재생성 후 `pnpm verify` 초록(114건) |
 | 새로 받기 빌드(임시 폴더 복사, Gradle 캐시 · Docker 이미지 있음) | `kotlin-spring` 26초 · `fullstack/apps/api` 26초 초록. 참고: main 기준 `kotlin-spring` 53초 |
-| 새 맥락 리뷰 | 1회차 🔴 2 · 🟡 5 · 확인 필요 1 → 실제 설정 오탐 · 터짐 5건을 짝 테스트 먼저 쓰고 고침. 2회차(수정분) 🔴 2(A2가 본문 `val` 주입 · `@Resource`를 놓친 퇴행, A10 `*Impl` 오탐) · 🟡 3 → 고침, 놓쳤던 경우는 위반 픽스처로 박음. 3회차(수정분) 🔴 0 · 🟡 2 → A2 생성자 · 본문 같은 타입 짝짓기 퇴행은 짝 테스트 먼저 쓰고 고침(생성자의 필드 SET + 어노테이션 값 대조), 백틱 안 `#`는 한계. 4회차(지휘 쪽 리뷰, 사용자가 「고친 뒤 머지」 선택) 🟡 5 → A4 컬렉션 원소 enum · A6 Kotlin 표준 시계/난수 · F2 `*-key`와 참거짓/숫자 값 · F6 `ALTER` 컬럼 정의 · CI 두 kit 같음 검사를 짝 테스트 먼저 쓰고 고침. 고치며 생긴 A4 맵 키 오탐도 짝 테스트로 막음. 5회차(4회차 수정분) 🔴 0 · 🟡 3 → 이번 수정이 만든 거짓 위반 2건(A4 JSON 컬럼 Map, F2 SSL 키 파일 위치)과 A6 `Uuid.generateV4/V7` 빈틈을 짝 테스트 먼저 쓰고 고침. 6회차(5회차 수정분) 🔴 0 · 🟡 1 → `@JdbcTypeCode` 제외가 숫자 코드(순서 번호 저장)까지 빼던 퇴행을 짝 테스트 먼저 쓰고 고침(JSON · SQLXML만 뺌), `optional:` 값 건너뛰기도 뺌 |
+| 새 맥락 리뷰 | 1회차 🔴 2 · 🟡 5 · 확인 필요 1 → 실제 설정 오탐 · 터짐 5건을 짝 테스트 먼저 쓰고 고침. 2회차(수정분) 🔴 2(A2가 본문 `val` 주입 · `@Resource`를 놓친 퇴행, A10 `*Impl` 오탐) · 🟡 3 → 고침, 놓쳤던 경우는 위반 픽스처로 박음. 3회차(수정분) 🔴 0 · 🟡 2 → A2 생성자 · 본문 같은 타입 짝짓기 퇴행은 짝 테스트 먼저 쓰고 고침(생성자의 필드 SET + 어노테이션 값 대조), 백틱 안 `#`는 한계. 4회차(지휘 쪽 리뷰, 사용자가 「고친 뒤 머지」 선택) 🟡 5 → A4 컬렉션 원소 enum · A6 Kotlin 표준 시계/난수 · F2 `*-key`와 참거짓/숫자 값 · F6 `ALTER` 컬럼 정의 · CI 두 kit 같음 검사를 짝 테스트 먼저 쓰고 고침. 고치며 생긴 A4 맵 키 오탐도 짝 테스트로 막음. 5회차(4회차 수정분) 🔴 0 · 🟡 3 → 이번 수정이 만든 거짓 위반 2건(A4 JSON 컬럼 Map, F2 SSL 키 파일 위치)과 A6 `Uuid.generateV4/V7` 빈틈을 짝 테스트 먼저 쓰고 고침. 6회차(5회차 수정분) 🔴 0 · 🟡 1 → `@JdbcTypeCode` 제외가 숫자 코드(순서 번호 저장)까지 빼던 퇴행을 짝 테스트 먼저 쓰고 고침(JSON · SQLXML만 뺌), `optional:` 값 건너뛰기도 뺌. 7회차 🔴 0 · 🟡 1(숫자 `@JdbcTypeCode` + `@Enumerated(STRING)`이 순서 번호 저장인데 통과) → 사용자가 허용 목록 방식 선택, 짝 테스트 먼저 쓰고 고침. 8회차 🔴 0 · 🟡 2(거짓 위반) → 사용자 지시대로 한계 표에 적음 |
 
 ### 알려진 한계 (이번에 고치지 않음)
 
@@ -311,7 +311,7 @@ src/test/kotlin/
 |---|---|
 | A2 | `javax.inject.Inject`는 보지 않는다(jakarta 전제). setter 주입(`@set:Value`)은 보지 않는다. 본문에 값을 넣어 둔 `@Autowired val x: Dep? = null`이 같은 타입 · 같은 값의 생성자 파라미터와 함께 있으면 놓칠 수 있다(추정) |
 | A3 | 엔티티에 손으로 만든 `copy()`도 data class로 본다 |
-| A4 | `@get:Enumerated`(getter 쪽)는 못 알아본다. `@MappedSuperclass` · `@Embeddable`의 enum 필드는 보지 않는다. `@Converter(autoApply = true)`가 적용되는 필드도 위반으로 본다. `Map` 값이 `List<Enum>`처럼 한 번 더 감싼 꼴(JPA 미지원)도 `@Enumerated`를 요구한다. `@JdbcTypeCode(SqlTypes.JSON/SQLXML)` · `@Type`이 붙은 필드는 저장 꼴을 그 어노테이션이 정한다고 보고 빼서, 그 안의 ORDINAL 저장은 못 본다. `@OneToMany @MapKey` 엔티티 Map에도 `@MapKeyEnumerated`를 요구한다(달아도 부팅은 됨) |
+| A4 | `@get:Enumerated`(getter 쪽)는 못 알아본다. `@MappedSuperclass` · `@Embeddable`의 enum 필드는 보지 않는다. `@Converter(autoApply = true)`가 적용되는 필드도 위반으로 본다. `Map` 값이 `List<Enum>`처럼 한 번 더 감싼 꼴(JPA 미지원)도 `@Enumerated`를 요구한다. `@Type`이 붙은 필드는 저장 꼴을 그 어노테이션이 정한다고 보고 뺀다. `@JdbcTypeCode`가 있으면 코드 값만 보고 끝내서, (1) enum 키 `Map`의 값 컬럼에 문자 · 숫자 코드를 달면 키가 `@MapKeyEnumerated(STRING)`이어도 위반으로 본다(우회: 값 컬럼에 `@Lob`). 반대로 허용 코드면 키에 `@MapKeyEnumerated`가 없어도 놓친다. (2) `ARRAY` · `JSON_ARRAY` · `XML_ARRAY`는 원소 저장 꼴을 `@Enumerated`가 정하는데, `@Enumerated(STRING)`을 달아도 위반으로 본다(우회: `@JdbcTypeCode(JSON)`). (3) `LONG32VARCHAR` · `LONG32NVARCHAR`는 이름 저장인데 허용 목록에 없다. 세 경우 모두 MySQL 8.4 실제 저장값으로 확인함(8회차 리뷰). `@OneToMany @MapKey` 엔티티 Map에도 `@MapKeyEnumerated`를 요구한다(달아도 부팅은 됨) |
 | A6 | `OffsetDateTime.now` · `ZonedDateTime.now` · `LocalTime.now` · `System.currentTimeMillis`는 못 잡는다. 기본 난수를 안에서 쓰는 `xs.random()` · `shuffled()`도 못 잡는다 |
 | A8 | `suspend` 핸들러는 바이트코드 반환이 `Object`라 위반으로 본다(kit에 coroutines 없음). 와일드카드 타입 인자(`ResponseEntity<*>`)는 걸리지 않는다(지휘 리뷰 확인) |
 | A10 | 이름 규약을 안 따르면 규칙이 비어 있다. `@Configuration` 클래스(메타로 붙는 `@SpringBootApplication` 메인 클래스 포함) 안의 유료 호출은 보지 않는다. `*PaidClient` · `*PaidGateway` 상위 타입을 구현한 클래스는 대상에서 빠진다 |
