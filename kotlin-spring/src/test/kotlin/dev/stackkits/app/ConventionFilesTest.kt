@@ -67,7 +67,7 @@ class ConventionFilesTest {
             dir.resolve("application-prod.yaml").writeText(
                 "jwt-secret: abc\nexternal:\n  api-key: k-123\n  token: t-1\n" +
                     "jwt:\n  signing-key: s-1\n  private-key: p-1\noauth:\n  client_key: c-1\n  access-key: a-1\n" +
-                    "inline:\n  secret-key: |\n    -----BEGIN PRIVATE KEY-----\n",
+                    "inline:\n  secret-key: |\n    -----BEGIN PRIVATE KEY-----\nlegacy:\n  password: optional:hunter2\n",
             )
 
             val violations = ConventionFiles.configViolations(dir)
@@ -86,6 +86,12 @@ class ConventionFilesTest {
             ).forEach { key ->
                 assertTrue(violations.any { it.contains(key) }, "$key 를 못 잡았다: $violations")
             }
+            assertTrue(
+                violations.count {
+                    it.contains("application-prod.yaml") && it.contains("password")
+                } == 1,
+                "optional: 값은 리소스 위치가 아니다: $violations",
+            )
             assertTrue(violations.any { it.contains("application.yml") } && violations.any { it.contains("application-prod.yaml") })
         }
 

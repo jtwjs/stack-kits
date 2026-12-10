@@ -81,6 +81,12 @@ class ArchRulesTest {
     fun `A4 맵 키 enum 에 MapKeyEnumerated 가 없으면 위반`() = assertViolates(ArchRules.entityEnumsAreStoredByName, "a4.badmapkey", "labels")
 
     @Test
+    fun `A4 숫자 JdbcTypeCode 만 있는 enum 필드는 위반`() = assertViolates(ArchRules.entityEnumsAreStoredByName, "a4.badjdbcsmallint", "status")
+
+    @Test
+    fun `A4 ORDINAL 에 숫자 JdbcTypeCode 를 함께 단 필드는 위반`() = assertViolates(ArchRules.entityEnumsAreStoredByName, "a4.badjdbcordinal", "level")
+
+    @Test
     fun `A4 EnumType_ORDINAL 은 위반`() = assertViolates(ArchRules.entityEnumsAreStoredByName, "a4.badordinal", "status")
 
     @Test
