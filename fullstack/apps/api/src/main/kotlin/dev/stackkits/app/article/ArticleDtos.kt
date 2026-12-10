@@ -21,7 +21,8 @@ data class CreateArticleRequest(
 data class ArticleResponse(
     @Schema(description = "기사 ID") val id: Long,
     @Schema(description = "제목") val title: String,
-    @Schema(description = "상태") val status: ArticleStatus,
+    // enumAsRef: 계약에 ArticleStatus 이름 있는 스키마로 나간다(인라인 enum 금지, ConventionFiles F5). domain/ 은 swagger 를 모르므로 여기서 단다
+    @Schema(description = "상태", enumAsRef = true) val status: ArticleStatus,
     // 응답 DTO 의 ? 는 비즈니스상 비어 있을 수 있을 때만
     @Schema(description = "발행 시각. 미발행이면 null") val publishedAt: Instant?, // springdoc 3.x 가 nullable 로 옮긴다
 ) {
