@@ -8,7 +8,7 @@ import java.time.Instant
 
 data class CreateArticleRequest(
     // 요청 DTO 는 ? + @NotBlank: 필드가 빠져도 역직렬화 예외가 아니라 검증 메시지와 함께 400 이 나간다.
-    // @field: 가 없어도 되는 것은 build.gradle.kts 의 -Xannotation-default-target=param-property 덕분이다(빼면 검증이 조용히 사라진다).
+    // @field: 가 없어도 필드에 붙는 것은 Kotlin 2.4 부터 기본 규칙(param-property) 덕분이다. 2.4 아래로 내리면 검증이 빠지고 ArticleApiTest 400 케이스가 깨진다.
     @Schema(description = "제목")
     @NotBlank
     @Size(max = 200)
