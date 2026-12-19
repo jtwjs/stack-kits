@@ -1,5 +1,7 @@
 # stack-kits
 
+> ⚠️ 이 레포는 보관됐다(2026-12). 내용은 [jtwjs/claude-harness](https://github.com/jtwjs/claude-harness)의 [`kits/`](https://github.com/jtwjs/claude-harness/tree/main/kits)로 옮겨 갔다(출발 커밋 3d46034). 새 변경은 그쪽에 한다. 이 레포는 옛 히스토리로만 둔다.
+
 새 프로젝트의 코드 뼈대다. 디렉터리 하나가 kit 하나다. AI 작업 환경(`CLAUDE.md`, `.claude/`, 훅)은 claude-harness가 맡는다.
 
 ## 세 레포의 관계
